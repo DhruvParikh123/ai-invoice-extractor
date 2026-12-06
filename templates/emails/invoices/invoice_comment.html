@@ -1,0 +1,30 @@
+{% extends 'emails/invoices/base_email.html' %}
+
+{% block title %}{{ comment_type|default:'Comment' }} on Invoice {{ invoice_number }}{% endblock %}
+
+{% block content %}
+<p class="intro-text">
+  <strong>{{ actor_name|default:'A team member' }}</strong> left a {{ comment_type|lower|default:'comment' }} on Invoice <strong>{{ invoice_number }}</strong>.
+</p>
+
+<div class="info-card">
+  <div class="info-row">
+    <span class="info-label">Invoice Number</span>
+    <span class="info-value">{{ invoice_number }}</span>
+  </div>
+  <div class="info-row">
+    <span class="info-label">Vendor</span>
+    <span class="info-value">{{ vendor_name }}</span>
+  </div>
+  <div class="info-row">
+    <span class="info-label">Author</span>
+    <span class="info-value">{{ actor_name|default:'User' }}</span>
+  </div>
+  <div class="info-row" style="flex-direction: column; align-items: flex-start; gap: 6px;">
+    <span class="info-label">{{ comment_type|default:'Comment' }} Message</span>
+    <span class="info-value" style="text-align: left; font-weight: 400; color: #1e293b; background: #ffffff; padding: 12px; border-radius: 6px; width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1;">
+      "{{ comment_text }}"
+    </span>
+  </div>
+</div>
+{% endblock %}

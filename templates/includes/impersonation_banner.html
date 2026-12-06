@@ -1,0 +1,37 @@
+{% load static %}
+<div class="impersonation-top-banner" role="alert" aria-live="assertive">
+  <div class="impersonation-banner-inner">
+    <div class="impersonation-badge-pill">
+      <span class="impersonation-pulse-dot"></span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+      </svg>
+      <span>Impersonating Company Admin</span>
+    </div>
+
+    <div class="impersonation-context-info">
+      <div class="impersonation-info-item">
+        <span class="impersonation-info-label">Company:</span>
+        <span class="impersonation-info-val">{{ request.impersonated_company.name }}</span>
+      </div>
+      <div class="impersonation-info-divider">|</div>
+      <div class="impersonation-info-item">
+        <span class="impersonation-info-label">Administrator:</span>
+        <span class="impersonation-info-val">
+          {{ request.impersonated_user.get_full_name|default:request.impersonated_user.username }}
+          <span class="impersonation-info-email">({{ request.impersonated_user.email }})</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="impersonation-banner-actions">
+      <a href="{% url 'super_admin:impersonate_exit' %}" class="btn-return-super-admin" id="btnReturnToSuperAdmin">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+          <polyline points="9 14 4 9 9 4"></polyline>
+          <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+        </svg>
+        <span>Return to Super Admin</span>
+      </a>
+    </div>
+  </div>
+</div>

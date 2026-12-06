@@ -1,0 +1,462 @@
+{% extends 'base.html' %}
+{% load static platform_tags %}
+
+{% block title %}Dashboard | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='dashboard' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Dashboard' %}
+
+    <main class="app-main-content">
+      <!-- Welcome Banner -->
+      <div class="hero-welcome">
+        <h1>Welcome, <span class="highlight-text">{{ user.first_name|default:user.username }}</span> 👋</h1>
+        <p style="color: var(--text-secondary); max-width: 650px;">
+          Enterprise OCR scanning, autonomous multi-document indexing, line-item audits, and company vault.
+        </p>
+      </div>
+
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+  <!-- SECTION 1: OVERVIEW TAB -->
+  <div id="sectionOverview"
+    >
+
+    <!-- 1. PRIMARY KPI ROW -->
+    <div class="overview-kpi-grid">
+      <!-- Total Invoices -->
+      <div class="overview-kpi-card" onclick="window.location.href='/invoices/'" title="View all invoices in pipeline">
+        <div class="overview-kpi-header">
+          <span class="overview-kpi-title">Total Invoices</span>
+          <div class="overview-kpi-icon-pill" style="background: rgba(99, 102, 241, 0.1); color: #4f46e5;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <line x1="6" y1="8" x2="10" y2="8"></line>
+              <line x1="6" y1="12" x2="14" y2="12"></line>
+              <line x1="6" y1="16" x2="18" y2="16"></line>
+            </svg>
+          </div>
+        </div>
+        <div class="overview-kpi-val" id="ovKpiTotal">{{ stats.invoice_count }}</div>
+        <div class="overview-kpi-footer">
+          <span class="overview-kpi-link">View pipeline &rarr;</span>
+        </div>
+      </div>
+
+      <!-- Pending Approval -->
+      <div class="overview-kpi-card" onclick="navigateToInvoicesWithFilter({ status: 'PENDING_APPROVAL' })" title="Filter invoices pending approval">
+        <div class="overview-kpi-header">
+          <span class="overview-kpi-title">Pending Approval</span>
+          <div class="overview-kpi-icon-pill" style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+          </div>
+        </div>
+        <div class="overview-kpi-val" id="ovKpiPending" style="color: #d97706;">0</div>
+        <div class="overview-kpi-footer">
+          <span class="overview-kpi-sub" id="ovKpiPendingSub">Awaiting sign-off</span>
+        </div>
+      </div>
+
+      <!-- Paid -->
+      <div class="overview-kpi-card" onclick="navigateToInvoicesWithFilter({ status: 'PAID' })" title="Filter paid invoices">
+        <div class="overview-kpi-header">
+          <span class="overview-kpi-title">Paid</span>
+          <div class="overview-kpi-icon-pill" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+          </div>
+        </div>
+        <div class="overview-kpi-val" id="ovKpiPaid" style="color: #059669;">0</div>
+        <div class="overview-kpi-footer">
+          <span class="overview-kpi-sub" id="ovKpiPaidSub">Settled invoices</span>
+        </div>
+      </div>
+
+      <!-- Overdue -->
+      <div class="overview-kpi-card" onclick="navigateToInvoicesWithFilter({ overdue: true, payment_status: 'OVERDUE' })" title="Filter overdue invoices">
+        <div class="overview-kpi-header">
+          <span class="overview-kpi-title">Overdue</span>
+          <div class="overview-kpi-icon-pill" style="background: rgba(239, 68, 68, 0.12); color: #dc2626;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+          </div>
+        </div>
+        <div class="overview-kpi-val" id="ovKpiOverdue" style="color: #dc2626;">0</div>
+        <div class="overview-kpi-footer">
+          <span class="overview-kpi-sub" id="ovKpiOverdueSub" style="color: #dc2626;">Requires settlement</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. ACTION REQUIRED SECTION ("Needs Your Attention") -->
+    <div class="overview-attention-section">
+      <div class="overview-section-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <h2 class="overview-section-title">Needs Your Attention</h2>
+          <span class="attention-badge" id="attentionTotalBadge">Checking...</span>
+        </div>
+        <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 500;">Actionable accounting triage</span>
+      </div>
+
+      <!-- Positive Empty State ("All caught up") -->
+      <div class="attention-all-clear" id="attentionAllClear" style="display: none;">
+        <div class="all-clear-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </div>
+        <div>
+          <div style="font-weight: 700; color: #065f46; font-size: 0.95rem;">All caught up</div>
+          <div style="font-size: 0.825rem; color: #047857;">No invoices require attention right now.</div>
+        </div>
+      </div>
+
+      <!-- Attention Items Grid -->
+      <div class="attention-grid">
+        <!-- Item 1: Pending Approval -->
+        <div class="attention-card" id="attCardPending">
+          <div class="attention-card-top">
+            <div class="attention-icon" style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+            <span class="attention-pill" id="attPillPending">0</span>
+          </div>
+          <div class="attention-card-title">Pending Approval</div>
+          <div class="attention-card-desc">Invoices awaiting review &amp; sign-off</div>
+          <div class="attention-card-action">
+            <a href="#" onclick="navigateToInvoicesWithFilter({ status: 'PENDING_APPROVAL' }); return false;" class="btn-review-action">
+              <span>Review</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Item 2: AI Anomalies -->
+        <div class="attention-card" id="attCardAnomalies">
+          <div class="attention-card-top">
+            <div class="attention-icon" style="background: rgba(147, 51, 234, 0.12); color: #9333ea;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+              </svg>
+            </div>
+            <span class="attention-pill" id="attPillAnomalies">0</span>
+          </div>
+          <div class="attention-card-title">AI Anomalies</div>
+          <div class="attention-card-desc">Discrepancies flagged by automated extraction</div>
+          <div class="attention-card-action">
+            <a href="#" onclick="navigateToInvoicesWithFilter({ anomaly: true }); return false;" class="btn-review-action">
+              <span>Review</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Item 3: Validation Warnings -->
+        <div class="attention-card" id="attCardWarnings">
+          <div class="attention-card-top">
+            <div class="attention-icon" style="background: rgba(245, 158, 11, 0.12); color: #b45309;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </div>
+            <span class="attention-pill" id="attPillWarnings">0</span>
+          </div>
+          <div class="attention-card-title">Validation Warnings</div>
+          <div class="attention-card-desc">Math reconciliations or rule alerts</div>
+          <div class="attention-card-action">
+            <a href="#" onclick="navigateToInvoicesWithFilter({ validation_status: 'WARNING' }); return false;" class="btn-review-action">
+              <span>Review</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
+          </div>
+        </div>
+
+        <!-- Item 4: Overdue Invoices -->
+        <div class="attention-card" id="attCardOverdue">
+          <div class="attention-card-top">
+            <div class="attention-icon" style="background: rgba(239, 68, 68, 0.12); color: #dc2626;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+            </div>
+            <span class="attention-pill" id="attPillOverdue">0</span>
+          </div>
+          <div class="attention-card-title">Overdue Invoices</div>
+          <div class="attention-card-desc">Invoices past payment due date</div>
+          <div class="attention-card-action">
+            <a href="#" onclick="navigateToInvoicesWithFilter({ overdue: true, payment_status: 'OVERDUE' }); return false;" class="btn-review-action">
+              <span>Review</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. RECENT INVOICES -->
+    <div class="content-card overview-recent-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h2 style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; margin: 0 0 4px;">Recent Invoices</h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Latest activity across your invoice pipeline</p>
+        </div>
+        <a href="/invoices/" class="btn-view-all-link" style="text-decoration:none;">
+          <span>View All Invoices</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </a>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th>Vendor</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th>AI Confidence</th>
+              <th style="text-align: right;">Total</th>
+              <th style="text-align: center; width: 85px;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in recent_invoices|slice:":5" %}
+            <tr>
+              <td>
+                <a href="/invoices/{{ inv.id }}/"
+                  style="font-weight: 600; color: var(--accent-primary); text-decoration: none;"
+                  title="View Invoice {{ inv.invoice_number }}">{{ inv.invoice_number }}</a>
+              </td>
+              <td style="font-weight: 500;">{{ inv.vendor.name|default:"—" }}</td>
+              <td style="color: var(--text-secondary); font-size: 0.85rem;">{{ inv.invoice_date|date:"M d, Y"|default:"—" }}</td>
+              <td>
+                <span class="badge-inv-status status-{{ inv.status|lower }}">
+                  <span class="status-dot"></span>
+                  {{ inv.get_status_display }}
+                </span>
+              </td>
+              <td>
+                <div class="inv-ai-cell">
+                  <div class="inv-ai-score {% if inv.ai_confidence_score and inv.ai_confidence_score >= 90 %}score-high{% elif inv.ai_confidence_score and inv.ai_confidence_score >= 70 %}score-mid{% else %}score-low{% endif %}">
+                    <span>{{ inv.ai_confidence_score|default:"95" }}%</span>
+                  </div>
+                  {% if inv.ai_anomaly_detected %}
+                  <span class="badge-anomaly-flag" title="Anomaly detected">⚠️</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td style="text-align: right; font-weight: 700; color: var(--text-primary);">
+                <div>{{ inv.currency|default:default_currency }} {{ inv.total_amount }}</div>
+                {% if inv.currency and inv.currency != default_currency %}
+                <div style="font-size: 0.725rem; color: var(--text-muted); font-weight: 500;" title="Converted into workspace base currency ({{ default_currency }})">
+                  &approx; {{ inv.total_amount|convert_to_currency:inv.currency }}
+                </div>
+                {% endif %}
+              </td>
+              <td style="text-align: center;">
+                <a href="/invoices/{{ inv.id }}/" class="btn-action btn-action-view" title="View Invoice {{ inv.invoice_number }}">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <span>View</span>
+                </a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="7" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                <div style="font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">No recent invoices</div>
+                <p style="font-size: 0.825rem; margin: 0 0 16px;">Invoices processed or created will appear in this workspace.</p>
+                <button type="button" class="btn-primary-action" onclick="window.location.href='/invoices/?action=add_invoice'" style="font-size: 0.8rem; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  <span>Add Invoice</span>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+    </main>
+  </div>
+</div>
+
+<script>
+  function navigateToInvoicesWithFilter(filterObj) {
+    const params = new URLSearchParams();
+    if (filterObj.status) params.set('status', filterObj.status);
+    if (filterObj.anomaly) params.set('anomaly', 'true');
+    if (filterObj.validation_status) params.set('validation_status', filterObj.validation_status);
+    if (filterObj.payment_status) params.set('payment_status', filterObj.payment_status);
+    if (filterObj.overdue) {
+      params.set('overdue', 'true');
+      params.set('payment_status', 'OVERDUE');
+    }
+    const q = params.toString();
+    window.location.href = '/invoices/' + (q ? '?' + q : '');
+  }
+
+    // ==========================================
+  // OVERVIEW DASHBOARD DATA LOADER (STEP 1 UX)
+  // ==========================================
+  async function loadOverviewDashboardData() {
+    try {
+      const res = await fetch('/api/invoices/dashboard/analytics/?period=all', {
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      updateOverviewUI(data);
+    } catch (err) {
+      console.warn('Overview dashboard live stats fetch error:', err);
+    }
+  }
+
+  function updateOverviewUI(data) {
+    if (!data) return;
+    const summary = data.summary || {};
+    const ai = data.ai_insights || {};
+
+    const totalInv = summary.total_invoices !== undefined ? summary.total_invoices : 0;
+    const pendingCount = (summary.pending_approval && summary.pending_approval.count !== undefined) ? summary.pending_approval.count : 0;
+    const paidCount = (summary.paid && summary.paid.count !== undefined) ? summary.paid.count : 0;
+    const overdueCount = (summary.overdue && summary.overdue.count !== undefined) ? summary.overdue.count : 0;
+
+    const anomaliesCount = ai.anomalies_detected || 0;
+    const warningsCount = ai.validation_warnings || 0;
+
+    // Update KPI cards
+    const elTotal = document.getElementById('ovKpiTotal');
+    const elPending = document.getElementById('ovKpiPending');
+    const elPaid = document.getElementById('ovKpiPaid');
+    const elOverdue = document.getElementById('ovKpiOverdue');
+
+    if (elTotal) elTotal.textContent = totalInv;
+    if (elPending) elPending.textContent = pendingCount;
+    if (elPaid) elPaid.textContent = paidCount;
+    if (elOverdue) elOverdue.textContent = overdueCount;
+
+    // Update Attention counts and pill styles
+    const elPillPending = document.getElementById('attPillPending');
+    const elCardPending = document.getElementById('attCardPending');
+    if (elPillPending) {
+      elPillPending.textContent = pendingCount > 0 ? `${pendingCount} to review` : '0 · Clear';
+      elPillPending.className = `attention-pill ${pendingCount > 0 ? 'pill-warn' : 'pill-ok'}`;
+    }
+    if (elCardPending) {
+      elCardPending.classList.toggle('has-items', pendingCount > 0);
+    }
+
+    const elPillAnomalies = document.getElementById('attPillAnomalies');
+    const elCardAnomalies = document.getElementById('attCardAnomalies');
+    if (elPillAnomalies) {
+      elPillAnomalies.textContent = anomaliesCount > 0 ? `${anomaliesCount} flagged` : '0 · Clear';
+      elPillAnomalies.className = `attention-pill ${anomaliesCount > 0 ? 'pill-purple' : 'pill-ok'}`;
+    }
+    if (elCardAnomalies) {
+      elCardAnomalies.classList.toggle('has-items', anomaliesCount > 0);
+    }
+
+    const elPillWarnings = document.getElementById('attPillWarnings');
+    const elCardWarnings = document.getElementById('attCardWarnings');
+    if (elPillWarnings) {
+      elPillWarnings.textContent = warningsCount > 0 ? `${warningsCount} warnings` : '0 · Clear';
+      elPillWarnings.className = `attention-pill ${warningsCount > 0 ? 'pill-warn' : 'pill-ok'}`;
+    }
+    if (elCardWarnings) {
+      elCardWarnings.classList.toggle('has-items', warningsCount > 0);
+    }
+
+    const elPillOverdue = document.getElementById('attPillOverdue');
+    const elCardOverdue = document.getElementById('attCardOverdue');
+    if (elPillOverdue) {
+      elPillOverdue.textContent = overdueCount > 0 ? `${overdueCount} overdue` : '0 · Clear';
+      elPillOverdue.className = `attention-pill ${overdueCount > 0 ? 'pill-danger' : 'pill-ok'}`;
+    }
+    if (elCardOverdue) {
+      elCardOverdue.classList.toggle('has-items-danger', overdueCount > 0);
+    }
+
+    // Total attention required
+    const totalAttention = pendingCount + anomaliesCount + warningsCount + overdueCount;
+    const badge = document.getElementById('attentionTotalBadge');
+    const allClear = document.getElementById('attentionAllClear');
+
+    if (totalAttention === 0) {
+      if (allClear) allClear.style.display = 'flex';
+      if (badge) {
+        badge.textContent = 'All caught up';
+        badge.className = 'attention-badge attention-clear';
+      }
+    } else {
+      if (allClear) allClear.style.display = 'none';
+      if (badge) {
+        badge.textContent = `${totalAttention} action item${totalAttention === 1 ? '' : 's'}`;
+        badge.className = 'attention-badge attention-active';
+      }
+    }
+  }
+
+  // Auto-load notifications & handle URL query parameters
+  document.addEventListener('DOMContentLoaded', () => {
+    loadNotifications();
+    if (typeof setupAddInvoiceDropzone === 'function') {
+      setupAddInvoiceDropzone();
+    }
+    loadOverviewDashboardData();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    if (tabParam === 'settings') {
+      switchDashboardTab('settings');
+    } else if (tabParam === 'reports') {
+      switchDashboardTab('reports');
+    } else if (tabParam === 'analytics') {
+      switchDashboardTab('analytics');
+    } else if (tabParam === 'documents') {
+      switchDashboardTab('documents');
+    } else if (tabParam === 'invoices') {
+      switchDashboardTab('invoices');
+    } else if (urlParams.get('action') === 'add_invoice' || urlParams.get('add_invoice') === 'true') {
+      switchDashboardTab('invoices');
+      openAddInvoiceModal();
+    }
+  });
+</script>
+
+{% endblock %}

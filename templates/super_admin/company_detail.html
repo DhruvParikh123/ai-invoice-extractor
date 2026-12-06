@@ -1,0 +1,432 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}{{ company.name }} | Company Workspace | Super Admin{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- Breadcrumb & Back Action -->
+  <div style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+    <a href="{% url 'super_admin:companies' %}" class="btn-platform-secondary" style="height: 36px; padding: 0 12px; font-size: 0.82rem;">
+      &larr; Back to Companies
+    </a>
+    <div style="display: flex; gap: 10px;">
+      <button type="button" class="btn-platform-secondary" onclick="openEditCompanyModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+        </svg>
+        Edit Information
+      </button>
+      <button type="button" class="btn-platform-secondary {% if company.is_active %}btn-danger-action{% else %}btn-success-action{% endif %}" onclick="confirmToggleCompanyStatus({{ company.id }}, '{{ company.name|escapejs }}', {{ company.is_active|yesno:'true,false' }})">
+        {% if company.is_active %}Deactivate Company{% else %}Activate Company{% endif %}
+      </button>
+      <button type="button" class="btn-platform-primary" onclick="openChangeSubscriptionModal()">
+        Manage Subscription
+      </button>
+    </div>
+  </div>
+
+  <!-- Header Card -->
+  <div class="platform-panel" style="margin-bottom: 24px; padding: 24px 28px;">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 18px;">
+        <div style="width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; box-shadow: 0 4px 12px rgba(109, 40, 217, 0.25);">
+          {{ company.name|first|upper }}
+        </div>
+        <div>
+          <h1 style="font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; display: flex; align-items: center; gap: 10px;">
+            {{ company.name }}
+            {% if company.is_active %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 9px; border-radius: 999px;">Active</span>
+            {% else %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 3px 9px; border-radius: 999px;">Inactive</span>
+            {% endif %}
+          </h1>
+          <div style="font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+            <span>Legal: {{ company.legal_name|default:company.name }}</span>
+            <span>&bull;</span>
+            <span>Tax ID: <code>{{ company.tax_id|default:"None" }}</code></span>
+            <span>&bull;</span>
+            <span>Registered: {{ company.created_at|date:"M d, Y" }}</span>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button type="button" class="btn-platform-primary" onclick="handleEnterCompany({{ company.id }}, '{{ company.name|escapejs }}')" style="background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); padding: 8px 16px; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          <span>Enter Company Portal</span>
+        </button>
+        <span class="platform-brand-badge" style="font-size: 0.75rem; padding: 6px 12px;">
+          Workspace ID: #{{ company.id }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Platform Statistics KPI Row -->
+  <div class="platform-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 24px;">
+    <!-- Users -->
+    <div class="platform-kpi-card" style="--kpi-accent: #6366f1;">
+      <span class="platform-kpi-label">Organization Users</span>
+      <div class="platform-kpi-value">{{ stats.total_users|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>{{ stats.active_users|default:"0" }} active &bull; {{ stats.inactive_users|default:"0" }} inactive</span>
+      </div>
+    </div>
+    <!-- Invoices -->
+    <div class="platform-kpi-card" style="--kpi-accent: #8b5cf6;">
+      <span class="platform-kpi-label">Total Invoices</span>
+      <div class="platform-kpi-value">{{ stats.total_invoices|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>{{ stats.approved_invoices|default:"0" }} approved &bull; {{ stats.paid_invoices|default:"0" }} paid</span>
+      </div>
+    </div>
+    <!-- Documents -->
+    <div class="platform-kpi-card" style="--kpi-accent: #14b8a6;">
+      <span class="platform-kpi-label">Uploaded Documents</span>
+      <div class="platform-kpi-value">{{ stats.total_documents|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>{{ stats.completed_documents|default:"0" }} completed &bull; {{ stats.failed_documents|default:"0" }} failed</span>
+      </div>
+    </div>
+    <!-- AI Jobs -->
+    <div class="platform-kpi-card" style="--kpi-accent: #ec4899;">
+      <span class="platform-kpi-label">AI Extraction Activity</span>
+      <div class="platform-kpi-value">{{ stats.ai_jobs|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>Gemini 2.5 Pro processed jobs</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-COLUMN SECTION -->
+  <div class="platform-sections-grid">
+
+    <!-- LEFT COLUMN: Organization Info & Subscription -->
+    <div>
+      <!-- Company Information Card -->
+      <div class="platform-panel">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+              <line x1="9" y1="22" x2="9" y2="22.01"></line>
+              <line x1="15" y1="22" x2="15" y2="22.01"></line>
+            </svg>
+            Company Profile
+          </div>
+          <span class="platform-panel-badge">Profile Metadata</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 0.88rem;">
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Email Contact</div>
+            <div style="color: var(--text-primary); font-weight: 500;">{{ company.email|default:"Not specified" }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Phone</div>
+            <div style="color: var(--text-primary); font-weight: 500;">{{ company.phone|default:"Not specified" }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Website</div>
+            <div style="color: var(--text-primary); font-weight: 500;">
+              {% if company.website %}
+                <a href="{{ company.website }}" target="_blank" rel="noopener" style="color: var(--accent-primary);">{{ company.website }}</a>
+              {% else %}
+                Not specified
+              {% endif %}
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Default Currency</div>
+            <div style="color: var(--text-primary); font-weight: 700; font-family: monospace;">{{ company.default_currency }}</div>
+          </div>
+          <div style="grid-column: span 2;">
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Address</div>
+            <div style="color: var(--text-primary);">
+              {{ company.address_line1|default:'' }}
+              {% if company.address_line2 %}, {{ company.address_line2 }}{% endif %}
+              {% if company.city %}, {{ company.city }}{% endif %}
+              {% if company.state %}, {{ company.state }}{% endif %}
+              {% if company.postal_code %} {{ company.postal_code }}{% endif %}, {{ company.country }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Subscription Card -->
+      <div class="platform-panel">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+            </svg>
+            SaaS Subscription
+          </div>
+          <button type="button" class="btn-platform-secondary" style="height: 32px; padding: 0 10px; font-size: 0.78rem;" onclick="openChangeSubscriptionModal()">
+            Change Plan
+          </button>
+        </div>
+
+        {% if current_subscription %}
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px; background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 10px; margin-bottom: 16px;">
+          <div>
+            <div style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">
+              {{ current_subscription.package.name }}
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
+              ${{ current_subscription.package.price_monthly }}/month &bull; Up to {{ current_subscription.package.max_users }} users &bull; {{ current_subscription.package.max_invoices_per_month }} invoices/mo
+            </div>
+          </div>
+          <div>
+            <span class="badge-sub {% if current_subscription.status == 'ACTIVE' %}badge-sub-active{% elif current_subscription.status == 'TRIAL' %}badge-sub-trial{% elif current_subscription.status == 'EXPIRED' %}badge-sub-expired{% else %}badge-sub-suspended{% endif %}">
+              {{ current_subscription.get_status_display }}
+            </span>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 0.85rem;">
+          <div>
+            <span style="color: var(--text-muted);">Start Date:</span>
+            <span style="font-weight: 600; color: var(--text-primary); margin-left: 6px;">{{ current_subscription.start_date|date:"M d, Y" }}</span>
+          </div>
+          <div>
+            <span style="color: var(--text-muted);">End Date:</span>
+            <span style="font-weight: 600; color: var(--text-primary); margin-left: 6px;">{{ current_subscription.end_date|date:"M d, Y"|default:"Indefinite" }}</span>
+          </div>
+          <div>
+            <span style="color: var(--text-muted);">Days Remaining:</span>
+            <span style="font-weight: 600; color: var(--text-primary); margin-left: 6px;">{{ current_subscription.days_remaining }} days</span>
+          </div>
+          <div>
+            <span style="color: var(--text-muted);">Auto Renew:</span>
+            <span style="font-weight: 600; color: var(--text-primary); margin-left: 6px;">{{ current_subscription.auto_renew|yesno:"Enabled,Disabled" }}</span>
+          </div>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 24px; color: var(--text-muted);">
+          No active subscription assigned.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Recent Users & Recent Invoices -->
+    <div>
+      <!-- Recent Users -->
+      <div class="platform-panel">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+            </svg>
+            Company Users ({{ stats.total_users|default:"0" }})
+          </div>
+        </div>
+
+        {% if stats.recent_users %}
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          {% for u in stats.recent_users %}
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 8px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="width: 32px; height: 32px; border-radius: 50%; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; color: #475569;">
+                {{ u.username|first|upper }}
+              </div>
+              <div>
+                <a href="{% url 'super_admin:user_detail' u.id %}" style="font-weight: 600; font-size: 0.86rem; color: var(--text-primary); text-decoration: none;">
+                  {{ u.first_name|default:u.username }}
+                </a>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">{{ u.email|default:"No email" }}</div>
+              </div>
+            </div>
+            <div>
+              <span class="badge-role badge-role-{{ u.role|lower }}">{{ u.get_role_display }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 16px; color: var(--text-muted); font-size: 0.85rem;">
+          No users registered in this company yet.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Recent Invoices -->
+      <div class="platform-panel">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <line x1="6" y1="8" x2="10" y2="8"></line>
+              <line x1="6" y1="12" x2="14" y2="12"></line>
+            </svg>
+            Recent Invoices ({{ stats.total_invoices|default:"0" }})
+          </div>
+        </div>
+
+        {% if stats.recent_invoices %}
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          {% for inv in stats.recent_invoices %}
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 8px;">
+            <div>
+              <div style="font-weight: 600; font-size: 0.86rem; color: var(--text-primary);">{{ inv.invoice_number }}</div>
+              <div style="font-size: 0.74rem; color: var(--text-muted);">{{ inv.invoice_date|date:"M d, Y" }} &bull; {{ inv.vendor.name|default:"Vendor" }}</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary); font-family: monospace;">{{ inv.total_amount }} {{ inv.currency }}</div>
+              <span style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">{{ inv.get_status_display }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 16px; color: var(--text-muted); font-size: 0.85rem;">
+          No invoices logged for this company yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- CHANGE SUBSCRIPTION MODAL -->
+<div id="changeSubModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Manage SaaS Subscription</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeChangeSubscriptionModal()">&times;</button>
+    </div>
+    <form id="changeSubForm" onsubmit="handleChangeSubscription(event)">
+      <div class="platform-modal-body">
+        <div class="platform-form-group" style="margin-bottom: 14px;">
+          <label>Plan / Package Tier *</label>
+          <select id="subPackageId" class="platform-form-input" required>
+            {% for pkg in packages %}
+            <option value="{{ pkg.id }}" {% if current_subscription and current_subscription.package_id == pkg.id %}selected{% endif %}>
+              {{ pkg.name }} (${{ pkg.price_monthly }}/mo) — Max {{ pkg.max_users }} users, {{ pkg.max_invoices_per_month }} inv/mo
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="platform-form-grid" style="margin-bottom: 14px;">
+          <div class="platform-form-group">
+            <label>Subscription Lifecycle *</label>
+            <select id="subStatus" class="platform-form-input">
+              <option value="ACTIVE" {% if current_subscription and current_subscription.status == 'ACTIVE' %}selected{% endif %}>Active</option>
+              <option value="TRIAL" {% if current_subscription and current_subscription.status == 'TRIAL' %}selected{% endif %}>Trial</option>
+              <option value="SUSPENDED" {% if current_subscription and current_subscription.status == 'SUSPENDED' %}selected{% endif %}>Suspended</option>
+              <option value="CANCELLED" {% if current_subscription and current_subscription.status == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+            </select>
+          </div>
+          <div class="platform-form-group">
+            <label>Auto Renew</label>
+            <select id="subAutoRenew" class="platform-form-input">
+              <option value="true" selected>Yes, Auto-Renew</option>
+              <option value="false">No, Expire at End Date</option>
+            </select>
+          </div>
+        </div>
+        <div class="platform-form-group">
+          <label>Administrative Notes</label>
+          <textarea id="subNotes" class="platform-form-input" style="height: 70px; resize: vertical;" placeholder="Super Admin plan notes or custom SLA overrides..."></textarea>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeChangeSubscriptionModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Save Subscription</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openChangeSubscriptionModal() {
+  document.getElementById('changeSubModal').style.display = 'flex';
+}
+function closeChangeSubscriptionModal() {
+  document.getElementById('changeSubModal').style.display = 'none';
+}
+
+async function handleChangeSubscription(e) {
+  e.preventDefault();
+  const payload = {
+    company: {{ company.id }},
+    package: document.getElementById('subPackageId').value,
+    status: document.getElementById('subStatus').value,
+    auto_renew: document.getElementById('subAutoRenew').value === 'true',
+    notes: document.getElementById('subNotes').value,
+  };
+  try {
+    const res = await fetch('/super-admin/api/subscriptions/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error || 'Failed to update subscription.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+async function confirmToggleCompanyStatus(id, name, isActive) {
+  const confirmMsg = isActive
+    ? `Deactivate "${name}"? Users in this company will be blocked from accessing the company workspace.`
+    : `Activate "${name}"? Company users will regain normal access.`;
+  if (!confirm(confirmMsg)) return;
+
+  try {
+    const res = await fetch(`/super-admin/api/companies/${id}/toggle-status/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      }
+    });
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert('Failed to update company status.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+
+{% include 'includes/impersonate_company_modal.html' %}
+{% endblock %}

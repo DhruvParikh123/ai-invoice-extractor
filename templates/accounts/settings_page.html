@@ -1,0 +1,299 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Settings | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='settings' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Settings' %}
+
+    <main class="app-main-content">
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+  <!-- SECTION 5: SETTINGS / NOTIFICATION PREFERENCES TAB -->
+  <div id="sectionSettings" >
+    <div class="content-card" style="max-width: 860px; margin: 0 auto;">
+      <div style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 18px; margin-bottom: 24px;">
+        <h2 style="font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Notification Preferences</h2>
+        <p style="font-size: 0.875rem; color: var(--text-muted); margin: 0;">Configure in-app alerts and transactional email notifications for invoice lifecycle events.</p>
+      </div>
+
+      <!-- Master Delivery Channels -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 28px;">
+        <div class="channel-card">
+          <div class="channel-card-info">
+            <div class="channel-title">In-App Notifications</div>
+            <div class="channel-desc">Real-time alerts displayed inside the app notification center.</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="prefInAppMaster" onchange="handlePreferenceChange('in_app_enabled', this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="channel-card">
+          <div class="channel-card-info">
+            <div class="channel-title">Email Notifications</div>
+            <div class="channel-desc">Automated emails delivered to {{ user.email|default:"your registered email" }}.</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="prefEmailMaster" onchange="handlePreferenceChange('email_enabled', this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Event Level Matrix -->
+      <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 14px; color: var(--text-primary);">Event Subscriptions</h3>
+      <div class="pref-table-wrapper">
+        <table class="pref-table">
+          <thead>
+            <tr>
+              <th>Workflow Event</th>
+              <th style="text-align: center; width: 120px;">Email</th>
+              <th style="text-align: center; width: 120px;">In-App</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <div class="pref-event-name">Invoice Review Requests</div>
+                <div class="pref-event-desc">Triggered when invoices are submitted for review or changes are requested.</div>
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefReviewEmail" onchange="handlePreferenceChange('review_requests_email', this.checked)">
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefReviewInApp" onchange="handlePreferenceChange('review_requests_in_app', this.checked)">
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="pref-event-name">Approval / Rejection</div>
+                <div class="pref-event-desc">Triggered when an invoice review is approved or rejected by a reviewer.</div>
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefApprovalEmail" onchange="handlePreferenceChange('approval_rejection_email', this.checked)">
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefApprovalInApp" onchange="handlePreferenceChange('approval_rejection_in_app', this.checked)">
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="pref-event-name">Payment Notifications</div>
+                <div class="pref-event-desc">Triggered when an invoice is settled and marked as PAID.</div>
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefPaymentEmail" onchange="handlePreferenceChange('payment_email', this.checked)">
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefPaymentInApp" onchange="handlePreferenceChange('payment_in_app', this.checked)">
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="pref-event-name">Comments & Mentions</div>
+                <div class="pref-event-desc">Triggered when a teammate comments, replies, or @mentions you.</div>
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefCommentEmail" onchange="handlePreferenceChange('comment_email', this.checked)">
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefCommentInApp" onchange="handlePreferenceChange('comment_in_app', this.checked)">
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <div class="pref-event-name">Corrections</div>
+                <div class="pref-event-desc">Triggered when OCR line item or header corrections are applied.</div>
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefCorrectionEmail" onchange="handlePreferenceChange('correction_email', this.checked)">
+              </td>
+              <td style="text-align: center;">
+                <input type="checkbox" class="pref-checkbox" id="prefCorrectionInApp" onchange="handlePreferenceChange('correction_in_app', this.checked)">
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 24px;">
+        <span id="prefSaveStatus" style="font-size: 0.85rem; color: #10b981; font-weight: 600; display: none;">Saved successfully</span>
+        <button type="button" class="btn-save-prefs" id="btnSavePrefs" onclick="saveAllNotificationPreferences()">Save Preferences</button>
+      </div>
+    </div>
+
+    <!-- Platform & Support Desk System Information -->
+    <div class="content-card" style="max-width: 860px; margin: 24px auto 0;">
+      <div style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <h2 style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Platform System &amp; Support</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Global operating environment parameters and helpdesk contact details.</p>
+        </div>
+        <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.1); color: #059669; font-size: 0.75rem; font-weight: 700;">
+          <span style="width: 6px; height: 6px; border-radius: 50%; background: #10b981;"></span> Live Configuration
+        </span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+        <div style="padding: 16px; border-radius: var(--radius-md); background: var(--bg-secondary, #f8fafc); border: 1px solid var(--border-subtle, #e2e8f0);">
+          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">Platform Name</div>
+          <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary);" id="platformSettingName">{{ platform_name|default:'AI Invoice Assistant' }}</div>
+        </div>
+        <div style="padding: 16px; border-radius: var(--radius-md); background: var(--bg-secondary, #f8fafc); border: 1px solid var(--border-subtle, #e2e8f0);">
+          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">Support Desk</div>
+          <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary);">
+            <a href="mailto:{{ support_email|default:'support@example.com' }}" style="color: var(--accent-primary); text-decoration: none;" id="platformSettingEmail">{{ support_email|default:'support@ai-invoice-assistant.local' }}</a>
+          </div>
+          {% if support_phone %}
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;" id="platformSettingPhone">{{ support_phone }}</div>
+          {% endif %}
+        </div>
+        <div style="padding: 16px; border-radius: var(--radius-md); background: var(--bg-secondary, #f8fafc); border: 1px solid var(--border-subtle, #e2e8f0);">
+          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">System Timezone &amp; Format</div>
+          <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary);" id="platformSettingTz">{{ default_timezone|default:'UTC' }} &bull; {{ date_format|default:'YYYY-MM-DD' }}</div>
+        </div>
+        <div style="padding: 16px; border-radius: var(--radius-md); background: var(--bg-secondary, #f8fafc); border: 1px solid var(--border-subtle, #e2e8f0);">
+          <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">Baseline Currency &amp; Upload Cap</div>
+          <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary);" id="platformSettingCap">{{ default_currency|default:'USD' }} &bull; Max {{ max_upload_size_mb|default:25 }} MB</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+
+    </main>
+  </div>
+</div>
+
+
+<script>
+  // Notification Preferences Logic
+  async function loadNotificationPreferences() {
+    try {
+      const response = await fetch('/api/invoices/notification-preferences/');
+      if (!response.ok) throw new Error('Failed to fetch preferences');
+      const prefs = await response.json();
+      userNotificationPreferences = prefs;
+
+      const setCheck = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = Boolean(val);
+      };
+
+      setCheck('prefInAppMaster', prefs.in_app_enabled);
+      setCheck('prefEmailMaster', prefs.email_enabled);
+
+      setCheck('prefReviewEmail', prefs.review_requests_email);
+      setCheck('prefReviewInApp', prefs.review_requests_in_app);
+
+      setCheck('prefApprovalEmail', prefs.approval_rejection_email);
+      setCheck('prefApprovalInApp', prefs.approval_rejection_in_app);
+
+      setCheck('prefPaymentEmail', prefs.payment_email);
+      setCheck('prefPaymentInApp', prefs.payment_in_app);
+
+      setCheck('prefCommentEmail', prefs.comment_email);
+      setCheck('prefCommentInApp', prefs.comment_in_app);
+
+      setCheck('prefCorrectionEmail', prefs.correction_email);
+      setCheck('prefCorrectionInApp', prefs.correction_in_app);
+    } catch (err) {
+      console.error('Error loading notification preferences:', err);
+    }
+  }
+
+  async function handlePreferenceChange(field, value) {
+    userNotificationPreferences[field] = value;
+    const csrf = getCookie('csrftoken');
+    const statusText = document.getElementById('prefSaveStatus');
+    try {
+      const response = await fetch('/api/invoices/notification-preferences/', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf,
+        },
+        body: JSON.stringify({ [field]: value }),
+      });
+      if (response.ok) {
+        if (statusText) {
+          statusText.textContent = 'Preference updated';
+          statusText.style.display = 'inline';
+          setTimeout(() => { statusText.style.display = 'none'; }, 2500);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to update preference:', err);
+    }
+  }
+
+  async function saveAllNotificationPreferences() {
+    const btn = document.getElementById('btnSavePrefs');
+    const statusText = document.getElementById('prefSaveStatus');
+    if (btn) btn.disabled = true;
+
+    const payload = {
+      in_app_enabled: document.getElementById('prefInAppMaster')?.checked,
+      email_enabled: document.getElementById('prefEmailMaster')?.checked,
+      review_requests_email: document.getElementById('prefReviewEmail')?.checked,
+      review_requests_in_app: document.getElementById('prefReviewInApp')?.checked,
+      approval_rejection_email: document.getElementById('prefApprovalEmail')?.checked,
+      approval_rejection_in_app: document.getElementById('prefApprovalInApp')?.checked,
+      payment_email: document.getElementById('prefPaymentEmail')?.checked,
+      payment_in_app: document.getElementById('prefPaymentInApp')?.checked,
+      comment_email: document.getElementById('prefCommentEmail')?.checked,
+      comment_in_app: document.getElementById('prefCommentInApp')?.checked,
+      correction_email: document.getElementById('prefCorrectionEmail')?.checked,
+      correction_in_app: document.getElementById('prefCorrectionInApp')?.checked,
+    };
+
+    try {
+      const csrf = getCookie('csrftoken');
+      const response = await fetch('/api/invoices/notification-preferences/', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (response.ok) {
+        showToast('Notification preferences saved successfully!', true);
+        if (statusText) {
+          statusText.textContent = 'Saved successfully';
+          statusText.style.display = 'inline';
+          setTimeout(() => { statusText.style.display = 'none'; }, 2500);
+        }
+      } else {
+        showToast('Failed to save preferences', false);
+      }
+    } catch (err) {
+      console.error('Error saving notification preferences:', err);
+      showToast('Error saving preferences', false);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadNotificationPreferences();
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,44 @@
+{% if messages %}
+<div class="messages-container app-messages-wrapper" role="region" aria-label="Notifications" id="appMessagesContainer">
+  {% for message in messages %}
+  <div class="app-message-alert app-message-{{ message.tags|default:'info' }}{% if message.tags == 'error' or message.tags == 'danger' %} is-error{% elif message.tags == 'warning' %} is-warning{% elif message.tags == 'info' %} is-info{% else %} is-success{% endif %}" role="alert" data-auto-dismiss="5000">
+    <div class="app-message-content">
+      <div class="app-message-icon" aria-hidden="true">
+        {% if message.tags == 'error' or message.tags == 'danger' %}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        {% elif message.tags == 'warning' %}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        {% elif message.tags == 'info' %}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        {% else %}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        {% endif %}
+      </div>
+      <div class="app-message-text">{{ message }}</div>
+    </div>
+    <button type="button" class="app-message-close" onclick="dismissMessage(this.closest('.app-message-alert'))" aria-label="Dismiss notification" title="Dismiss">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div class="app-message-progress" aria-hidden="true"></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

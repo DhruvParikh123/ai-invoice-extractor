@@ -1,0 +1,251 @@
+/* ==========================================================================
+   AI INVOICE ASSISTANT - FLASH MESSAGES & TOAST SYSTEM
+   Smooth entrance transition, dismissable button, countdown progress, and auto-dismiss
+   ========================================================================== */
+
+.app-messages-wrapper {
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  position: relative;
+  z-index: 100;
+}
+
+.app-message-alert {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 18px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
+  overflow: hidden;
+  box-sizing: border-box;
+  animation: messageSlideIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: opacity 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+              transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+              max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              padding 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              margin 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              border-width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  max-height: 250px;
+}
+
+/* Entrance Keyframes */
+@keyframes messageSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(1.5px) scale(1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Stagger multiple incoming alerts */
+.app-message-alert:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.app-message-alert:nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+/* Dismissing / Exit state */
+.app-message-alert.is-dismissing {
+  opacity: 0 !important;
+  transform: translateY(-10px) scale(0.96) !important;
+  max-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-top-width: 0 !important;
+  border-bottom-width: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+
+/* Message Content Area */
+.app-message-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.app-message-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.app-message-text {
+  flex: 1;
+  word-break: break-word;
+}
+
+/* Dismiss Close Button */
+.app-message-close {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  margin: -4px -6px -4px auto;
+  border-radius: 8px;
+  color: inherit;
+  opacity: 0.55;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.app-message-close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.07);
+  transform: scale(1.08);
+}
+
+.app-message-close:active {
+  transform: scale(0.92);
+}
+
+.app-message-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+/* Progress Countdown Bar */
+.app-message-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: 100%;
+  transform-origin: left;
+  animation: messageCountdown 5s linear forwards;
+  opacity: 0.5;
+}
+
+@keyframes messageCountdown {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+/* Pause countdown and progress bar on hover so user can read */
+.app-message-alert:hover .app-message-progress {
+  animation-play-state: paused;
+}
+
+/* --------------------------------------------------------------------------
+   Message Color Variants
+   -------------------------------------------------------------------------- */
+
+/* 1. Success */
+.app-message-alert.is-success,
+.app-message-alert.app-message-success {
+  background: #f0fdf4;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-left: 4px solid #10b981;
+  color: #065f46;
+}
+.app-message-alert.is-success .app-message-icon {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+.app-message-alert.is-success .app-message-progress {
+  background: #10b981;
+}
+
+/* 2. Error / Danger */
+.app-message-alert.is-error,
+.app-message-alert.app-message-error,
+.app-message-alert.app-message-danger {
+  background: #fef2f2;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-left: 4px solid #ef4444;
+  color: #991b1b;
+}
+.app-message-alert.is-error .app-message-icon {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+.app-message-alert.is-error .app-message-progress {
+  background: #ef4444;
+}
+
+/* 3. Warning */
+.app-message-alert.is-warning,
+.app-message-alert.app-message-warning {
+  background: #fffbeb;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-left: 4px solid #f59e0b;
+  color: #92400e;
+}
+.app-message-alert.is-warning .app-message-icon {
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+}
+.app-message-alert.is-warning .app-message-progress {
+  background: #f59e0b;
+}
+
+/* 4. Info */
+.app-message-alert.is-info,
+.app-message-alert.app-message-info {
+  background: #eff6ff;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  border-left: 4px solid #3b82f6;
+  color: #1e40af;
+}
+.app-message-alert.is-info .app-message-icon {
+  background: rgba(59, 130, 246, 0.12);
+  color: #3b82f6;
+}
+.app-message-alert.is-info .app-message-progress {
+  background: #3b82f6;
+}
+
+/* Fallback & Legacy compatibility for .alert and existing message boxes */
+.alert[data-auto-dismiss],
+.platform-panel[data-auto-dismiss] {
+  animation: messageSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: opacity 0.32s ease, transform 0.32s ease, max-height 0.35s ease, margin 0.35s ease, padding 0.35s ease;
+  overflow: hidden;
+}
+
+.alert.is-dismissing,
+.platform-panel.is-dismissing {
+  opacity: 0 !important;
+  transform: translateY(-8px) scale(0.97) !important;
+  max-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-width: 0 !important;
+  pointer-events: none !important;
+}

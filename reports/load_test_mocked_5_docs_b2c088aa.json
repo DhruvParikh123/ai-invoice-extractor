@@ -1,0 +1,23 @@
+{
+  "run_id": "b2c088aa",
+  "mode": "MOCKED",
+  "stage_target": 5,
+  "total_submitted": 5,
+  "total_accepted": 5,
+  "completed": 5,
+  "failed": 0,
+  "timed_out": 0,
+  "success_rate_pct": 100.0,
+  "total_upload_duration_s": 0.622,
+  "total_processing_duration_s": 0.269,
+  "avg_processing_duration_s": 0.067,
+  "p95_processing_duration_s": 0.069,
+  "throughput_docs_per_min": 1115.2,
+  "baseline_cpu_pct": 9.5,
+  "peak_cpu_pct": 12.4,
+  "baseline_mem_mb": 11830.1796875,
+  "peak_mem_mb": 11875.9140625,
+  "duplicate_invoices_detected": false,
+  "item_count_mismatch": false,
+  "math_reconciliation_errors": 0
+}

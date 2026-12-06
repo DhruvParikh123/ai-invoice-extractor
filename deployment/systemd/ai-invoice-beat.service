@@ -1,0 +1,26 @@
+[Unit]
+Description=AI Invoice Assistant Celery Beat Periodic Scheduler
+After=network.target redis.service ai-invoice-celery.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/ai_invoice_assistant
+EnvironmentFile=/var/www/ai_invoice_assistant/.env
+ExecStart=/var/www/ai_invoice_assistant/venv/bin/celery \
+    -A ai_invoice_assistant beat \
+    --schedule=/var/run/celery/celerybeat-schedule \
+    --pidfile=/var/run/celery/beat.pid \
+    --logfile=/var/log/celery/beat.log \
+    --loglevel=INFO
+Restart=always
+RestartSec=5
+
+RuntimeDirectory=celery
+RuntimeDirectoryMode=0755
+LogsDirectory=celery
+LogsDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

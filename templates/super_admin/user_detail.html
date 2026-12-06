@@ -1,0 +1,562 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}{{ target_user.username }} | User Details | Super Admin{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- Back button -->
+  <div style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+    <a href="{% url 'super_admin:users' %}" class="btn-platform-secondary" style="height: 36px; padding: 0 12px; font-size: 0.82rem;">
+      &larr; Back to Users
+    </a>
+    <div style="display: flex; gap: 10px;">
+      <button type="button" class="btn-platform-secondary" onclick="openEditUserModal()">
+        Edit User
+      </button>
+      {% if target_user.id == request.user.id %}
+      <span class="platform-brand-badge" style="background: #e0e7ff; color: #4338ca; border-color: #c7d2fe; height: 36px; display: inline-flex; align-items: center; padding: 0 14px; font-weight: 600;">
+        Current Session (Self-Protected)
+      </span>
+      {% elif not stats.is_last_super_admin %}
+      <button type="button" class="btn-platform-secondary {% if target_user.is_active %}btn-danger-action{% else %}btn-success-action{% endif %}" onclick="openToggleUserStatusModal()">
+        {% if target_user.is_active %}Deactivate Account{% else %}Activate Account{% endif %}
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- User Header Card -->
+  <div class="platform-panel" style="margin-bottom: 24px; padding: 24px 28px;">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 18px;">
+        <div style="width: 58px; height: 58px; border-radius: 50%; background: {% if target_user.is_super_admin %}linear-gradient(135deg, #6d28d9, #4f46e5){% else %}#e2e8f0{% endif %}; color: {% if target_user.is_super_admin %}#fff{% else %}#475569{% endif %}; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700;">
+          {{ target_user.username|first|upper }}
+        </div>
+        <div>
+          <h1 style="font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; display: flex; align-items: center; gap: 10px;">
+            {{ target_user.get_full_name|default:target_user.username }}
+            {% if target_user.is_active %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 9px; border-radius: 999px;">Active</span>
+            {% else %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 3px 9px; border-radius: 999px;">Inactive</span>
+            {% endif %}
+          </h1>
+          <div style="font-size: 0.85rem; color: var(--text-muted); display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+            <span>@{{ target_user.username }}</span>
+            <span>&bull;</span>
+            <span>Role: <strong style="color: var(--text-primary);">{% if target_user.is_super_admin %}Super Admin{% else %}{{ target_user.get_role_display }}{% endif %}</strong></span>
+            <span>&bull;</span>
+            <span>Company: <strong>{{ target_user.company.name|default:"Platform / Global" }}</strong></span>
+          </div>
+        </div>
+      </div>
+      <div>
+        {% if stats.is_last_super_admin %}
+        <span class="platform-brand-badge" style="background: #fef3c7; color: #92400e; border-color: #fde68a;">
+          Sole Super Admin (Protected)
+        </span>
+        {% else %}
+        <span class="platform-brand-badge">
+          User ID: #{{ target_user.id }}
+        </span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Telemetry Cards -->
+  <div class="platform-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 24px;">
+    <div class="platform-kpi-card" style="--kpi-accent: #6366f1;">
+      <span class="platform-kpi-label">Invoices Created</span>
+      <div class="platform-kpi-value">{{ stats.invoices_created|default:"0" }}</div>
+      <div class="platform-kpi-subtext"><span>Authored documents</span></div>
+    </div>
+    <div class="platform-kpi-card" style="--kpi-accent: #10b981;">
+      <span class="platform-kpi-label">Invoices Reviewed</span>
+      <div class="platform-kpi-value">{{ stats.invoices_reviewed|default:"0" }}</div>
+      <div class="platform-kpi-subtext"><span>Approvals & revisions</span></div>
+    </div>
+    <div class="platform-kpi-card" style="--kpi-accent: #8b5cf6;">
+      <span class="platform-kpi-label">Uploaded Files</span>
+      <div class="platform-kpi-value">{{ stats.documents_uploaded|default:"0" }}</div>
+      <div class="platform-kpi-subtext"><span>Original PDFs/scans</span></div>
+    </div>
+    <div class="platform-kpi-card" style="--kpi-accent: #0284c7;">
+      <span class="platform-kpi-label">Total Actions</span>
+      <div class="platform-kpi-value">{{ stats.total_actions|default:"0" }}</div>
+      <div class="platform-kpi-subtext"><span>Platform footprint</span></div>
+    </div>
+  </div>
+
+  <!-- 2-COLUMN SECTION -->
+  <div class="platform-sections-grid">
+    <!-- LEFT: Personal Details -->
+    <div>
+      <div class="platform-panel">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            User Information
+          </div>
+          <span class="platform-panel-badge">Account Details</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 0.88rem;">
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Email Address</div>
+            <div style="color: var(--text-primary); font-weight: 500;">{{ target_user.email|default:"Not specified" }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Contact Phone</div>
+            <div style="color: var(--text-primary); font-weight: 500;">{{ target_user.phone|default:"Not specified" }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Registered On</div>
+            <div style="color: var(--text-primary); font-weight: 500;">{{ target_user.date_joined|date:"M d, Y" }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.74rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;">Last Active</div>
+            <div style="color: var(--text-primary); font-weight: 500;">{{ target_user.last_login|date:"M d, Y I:i A"|default:"Never logged in" }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Review & Audit Events -->
+    <div>
+      <div class="platform-panel">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            Recent Review Activity
+          </div>
+        </div>
+
+        {% if stats.recent_reviews %}
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          {% for r in stats.recent_reviews %}
+          <div style="padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 8px; font-size: 0.84rem;">
+            <div style="font-weight: 600; color: var(--text-primary);">
+              Invoice {{ r.invoice.invoice_number }} &bull; {{ r.get_action_display }}
+            </div>
+            <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
+              {{ r.invoice.company.name }} &bull; {{ r.reviewed_at|timesince }} ago
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 20px; color: var(--text-muted); font-size: 0.85rem;">
+          No review actions recorded for this user yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Platform Toast Notification -->
+<div id="userDetailToast" style="display: none; position: fixed; top: 24px; right: 24px; z-index: 100050; min-width: 320px; max-width: 480px; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.1); border-radius: 12px; padding: 14px 18px; font-size: 0.88rem; font-weight: 600; align-items: center; justify-content: space-between; gap: 12px; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);"></div>
+
+<!-- EDIT USER MODAL -->
+<div id="editUserModal" class="platform-modal-backdrop" style="display: none;" onclick="handleModalBackdropClick(event, 'editUserModal')">
+  <div class="platform-modal-dialog" onclick="event.stopPropagation()">
+    <div class="platform-modal-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); color: #6366f1; display: flex; align-items: center; justify-content: center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </div>
+        <h3 class="platform-modal-title" style="margin: 0;">Edit User Account</h3>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeEditUserModal()">&times;</button>
+    </div>
+    <form id="editUserForm" onsubmit="handleEditUser(event)">
+      <div class="platform-modal-body">
+        <div id="editUserErrorAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;"></div>
+
+        <div class="platform-form-grid">
+          <div class="platform-form-group">
+            <label>First Name</label>
+            <input type="text" id="editFirstName" class="platform-form-input" value="{{ target_user.first_name }}">
+          </div>
+          <div class="platform-form-group">
+            <label>Last Name</label>
+            <input type="text" id="editLastName" class="platform-form-input" value="{{ target_user.last_name }}">
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Email Address</label>
+            <input type="email" id="editEmail" class="platform-form-input" value="{{ target_user.email }}">
+          </div>
+          <div class="platform-form-group">
+            <label>Assign Company</label>
+            <select id="editCompany" class="platform-form-input">
+              <option value="">No Company (Platform User)</option>
+              {% for comp in companies %}
+              <option value="{{ comp.id }}" {% if target_user.company_id == comp.id %}selected{% endif %}>{{ comp.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="platform-form-group">
+            <label>User Role *</label>
+            <select id="editRole" class="platform-form-input">
+              {% for r_code, r_label in roles %}
+              <option value="{{ r_code }}" {% if target_user.role == r_code %}selected{% endif %}>{{ r_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Set New Password (optional)</label>
+            <input type="password" id="editPassword" class="platform-form-input" placeholder="Leave blank to keep existing password">
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeEditUserModal()">Cancel</button>
+        <button type="submit" id="btnSubmitEditUser" class="btn-platform-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TOGGLE USER STATUS CONFIRMATION MODAL -->
+<div id="toggleUserStatusModal" class="platform-modal-backdrop" style="display: none;" onclick="handleModalBackdropClick(event, 'toggleUserStatusModal')">
+  <div class="platform-modal-dialog" style="max-width: 490px;" onclick="event.stopPropagation()">
+    <div class="platform-modal-header" style="padding: 18px 24px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <div id="toggleStatusIconContainer" style="width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: {% if target_user.is_active %}rgba(239, 68, 68, 0.12){% else %}rgba(16, 185, 129, 0.12){% endif %}; color: {% if target_user.is_active %}#ef4444{% else %}#10b981{% endif %};">
+          {% if target_user.is_active %}
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+            </svg>
+          {% else %}
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          {% endif %}
+        </div>
+        <div>
+          <h3 class="platform-modal-title" style="font-size: 1.15rem; margin: 0;">
+            {% if target_user.is_active %}Deactivate User Account{% else %}Re-activate User Account{% endif %}
+          </h3>
+          <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+            {% if target_user.is_active %}Revoke Platform Sign-in Access{% else %}Restore Platform Sign-in Access{% endif %}
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeToggleUserStatusModal()">&times;</button>
+    </div>
+
+    <div class="platform-modal-body" style="padding: 22px 24px;">
+      <!-- Inline error banner if toggle API fails -->
+      <div id="toggleStatusErrorBanner" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;"></div>
+
+      <!-- User Details Preview Card -->
+      <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div style="width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.15rem; color: #fff; background: {% if target_user.is_active %}linear-gradient(135deg, #64748b, #475569){% else %}linear-gradient(135deg, #10b981, #059669){% endif %}; flex-shrink: 0;">
+            {{ target_user.username|first|upper }}
+          </div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-weight: 700; font-size: 1rem; color: var(--text-primary); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+              {{ target_user.get_full_name|default:target_user.username }}
+            </div>
+            <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 1px;">
+              @{{ target_user.username }}
+            </div>
+          </div>
+          <div>
+            {% if target_user.is_active %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 9px; border-radius: 999px;">Currently Active</span>
+            {% else %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 3px 9px; border-radius: 999px;">Currently Inactive</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 0.82rem;">
+          <div>
+            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.03em;">Role</div>
+            <div style="font-weight: 600; color: var(--text-primary); margin-top: 2px;">
+              {% if target_user.is_super_admin %}Super Admin{% else %}{{ target_user.get_role_display }}{% endif %}
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.03em;">Organization</div>
+            <div style="font-weight: 600; color: var(--text-primary); margin-top: 2px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+              {{ target_user.company.name|default:"Platform / Global" }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Descriptive Text -->
+      <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.55; margin-bottom: 16px;">
+        {% if target_user.is_active %}
+          Are you sure you want to deactivate <strong style="color: var(--text-primary);">{{ target_user.get_full_name|default:target_user.username }}</strong> (<span style="color: #6366f1;">@{{ target_user.username }}</span>)? They will immediately be logged out and unable to access the system until re-activated.
+        {% else %}
+          Are you sure you want to re-activate <strong style="color: var(--text-primary);">{{ target_user.get_full_name|default:target_user.username }}</strong> (<span style="color: #6366f1;">@{{ target_user.username }}</span>)? They will regain sign-in privileges and normal workspace access immediately.
+        {% endif %}
+      </p>
+
+      <!-- Safe Preservation Callout -->
+      <div style="font-size: 0.8rem; color: #64748b; background: rgba(241, 245, 249, 0.7); border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0; margin-top: 2px; color: #6366f1;">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        <span>Historical data preserved: Past invoices, document reviews, and audit log entries will remain securely archived and linked.</span>
+      </div>
+    </div>
+
+    <div class="platform-modal-footer" style="padding: 16px 24px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeToggleUserStatusModal()">Cancel</button>
+      <button type="button" id="btnConfirmToggleStatus" class="btn-platform-primary" onclick="executeToggleUserStatus()" style="min-width: 140px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; {% if target_user.is_active %}background: #dc2626; border-color: #b91c1c; color: #ffffff;{% else %}background: #059669; border-color: #047857; color: #ffffff;{% endif %}">
+        {% if target_user.is_active %}Deactivate Account{% else %}Activate Account{% endif %}
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function showToast(message, type = 'success') {
+  const toast = document.getElementById('userDetailToast');
+  if (!toast) return;
+
+  const isErr = type === 'error';
+  toast.style.display = 'flex';
+  toast.style.background = isErr ? '#fef2f2' : '#ecfdf5';
+  toast.style.color = isErr ? '#991b1b' : '#065f46';
+  toast.style.border = isErr ? '1px solid #fecaca' : '1px solid #a7f3d0';
+
+  const iconSvg = isErr
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+
+  toast.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+      ${iconSvg}
+      <span style="font-size: 0.88rem; line-height: 1.4;">${escapeHtml(message)}</span>
+    </div>
+    <button type="button" onclick="document.getElementById('userDetailToast').style.display='none'" style="background: none; border: none; cursor: pointer; color: inherit; font-size: 1.2rem; font-weight: 700; line-height: 1; margin-left: 8px;">&times;</button>
+  `;
+
+  clearTimeout(window.__userToastTimer);
+  window.__userToastTimer = setTimeout(() => {
+    if (toast) toast.style.display = 'none';
+  }, 4500);
+}
+
+function handleModalBackdropClick(event, modalId) {
+  if (event.target === document.getElementById(modalId)) {
+    if (modalId === 'editUserModal') closeEditUserModal();
+    if (modalId === 'toggleUserStatusModal') closeToggleUserStatusModal();
+  }
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeEditUserModal();
+    closeToggleUserStatusModal();
+  }
+});
+
+function openEditUserModal() {
+  const errBox = document.getElementById('editUserErrorAlert');
+  if (errBox) errBox.style.display = 'none';
+  document.getElementById('editUserModal').style.display = 'flex';
+}
+
+function closeEditUserModal() {
+  document.getElementById('editUserModal').style.display = 'none';
+}
+
+function openToggleUserStatusModal() {
+  const errBanner = document.getElementById('toggleStatusErrorBanner');
+  if (errBanner) errBanner.style.display = 'none';
+  const modal = document.getElementById('toggleUserStatusModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeToggleUserStatusModal() {
+  const modal = document.getElementById('toggleUserStatusModal');
+  if (modal) modal.style.display = 'none';
+}
+
+// Fallback compatibility wrapper
+function confirmToggleUserStatus() {
+  openToggleUserStatusModal();
+}
+
+async function executeToggleUserStatus() {
+  const confirmBtn = document.getElementById('btnConfirmToggleStatus');
+  const errBanner = document.getElementById('toggleStatusErrorBanner');
+  if (errBanner) errBanner.style.display = 'none';
+
+  const isCurrentlyActive = {{ target_user.is_active|yesno:'true,false' }};
+  confirmBtn.disabled = true;
+  confirmBtn.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 0.8s linear infinite; display: inline-block;">
+      <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+      <path d="M12 2a10 10 0 0 1 10 10"></path>
+    </svg>
+    Updating...
+  `;
+
+  try {
+    const res = await fetch(`/super-admin/api/users/{{ target_user.id }}/toggle-status/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      }
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeToggleUserStatusModal();
+      showToast(data.message || 'User status updated successfully.', 'success');
+      setTimeout(() => {
+        window.location.reload();
+      }, 550);
+    } else {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = isCurrentlyActive ? 'Deactivate Account' : 'Activate Account';
+      if (errBanner) {
+        errBanner.textContent = data.error || 'Failed to update user status.';
+        errBanner.style.display = 'block';
+      } else {
+        showToast(data.error || 'Failed to update user status.', 'error');
+      }
+    }
+  } catch (err) {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = isCurrentlyActive ? 'Deactivate Account' : 'Activate Account';
+    if (errBanner) {
+      errBanner.textContent = 'A network error occurred. Please try again.';
+      errBanner.style.display = 'block';
+    } else {
+      showToast('A network error occurred. Please try again.', 'error');
+    }
+  }
+}
+
+async function handleEditUser(e) {
+  e.preventDefault();
+  const errAlert = document.getElementById('editUserErrorAlert');
+  if (errAlert) errAlert.style.display = 'none';
+
+  const submitBtn = document.getElementById('btnSubmitEditUser');
+  const originalText = submitBtn ? submitBtn.textContent : 'Save Changes';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 0.8s linear infinite;">
+        <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+        <path d="M12 2a10 10 0 0 1 10 10"></path>
+      </svg>
+      Saving...
+    `;
+  }
+
+  const payload = {
+    first_name: document.getElementById('editFirstName').value,
+    last_name: document.getElementById('editLastName').value,
+    email: document.getElementById('editEmail').value,
+    company: document.getElementById('editCompany').value || null,
+    role: document.getElementById('editRole').value,
+  };
+  const pw = document.getElementById('editPassword').value;
+  if (pw.trim()) {
+    payload.password = pw.trim();
+  }
+
+  try {
+    const res = await fetch(`/super-admin/api/users/{{ target_user.id }}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeEditUserModal();
+      showToast('User account updated successfully.', 'success');
+      setTimeout(() => {
+        window.location.reload();
+      }, 550);
+    } else {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+      if (errAlert) {
+        errAlert.textContent = data.error || 'Failed to update user account.';
+        errAlert.style.display = 'block';
+      } else {
+        showToast(data.error || 'Failed to update user account.', 'error');
+      }
+    }
+  } catch (err) {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+    if (errAlert) {
+      errAlert.textContent = 'An unexpected error occurred. Please try again.';
+      errAlert.style.display = 'block';
+    } else {
+      showToast('An unexpected network error occurred.', 'error');
+    }
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+<style>
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}

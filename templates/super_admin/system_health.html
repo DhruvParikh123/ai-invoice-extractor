@@ -1,0 +1,148 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}System Health &amp; Subsystems | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- 1. HERO HEADER WITH ACTIONS -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Platform System Health</span>
+          <span class="platform-brand-badge">
+            {% if health.is_healthy %}
+              <span class="platform-pill-pulse" style="background: #10b981; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);"></span>
+              All Systems Operational
+            {% else %}
+              <span class="platform-pill-pulse" style="background: #ef4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);"></span>
+              Service Degradation Detected
+            {% endif %}
+          </span>
+        </h1>
+        <p>
+          Real-time operational status across core application subsystems, database connectivity, asynchronous message brokers, OCR pipelines, and AI engines.
+        </p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+        <button type="button" onclick="location.reload();" class="btn-platform-secondary" id="btnRefreshHealth">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          Check Again
+        </button>
+        <span style="font-size: 0.76rem; color: var(--text-muted);" id="lastCheckedLabel">
+          Last checked: <strong style="color: var(--text-secondary);">{{ last_checked|default:'Just now' }}</strong>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. HIGH-LEVEL OVERVIEW STATUS BANNER -->
+  <div class="platform-panel" style="padding: 18px 24px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-left: 4px solid {% if health.is_healthy %}#10b981{% else %}#ef4444{% endif %};">
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: {% if health.is_healthy %}rgba(16, 185, 129, 0.12); color: #059669;{% else %}rgba(239, 68, 68, 0.12); color: #dc2626;{% endif %}">
+        {% if health.is_healthy %}
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        {% else %}
+          <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor"><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/></svg>
+        {% endif %}
+      </div>
+      <div>
+        <div style="font-weight: 700; font-size: 1.05rem; color: var(--text-primary);">
+          {% if health.is_healthy %}
+            Platform Status: Healthy
+          {% else %}
+            Platform Status: Attention Needed
+          {% endif %}
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px;">
+          {{ health.healthy_count }} of {{ health.total_services }} subsystems reporting operational status. Zero credential leakage.
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 20px; font-size: 0.85rem;">
+      <div><span style="color: var(--text-muted);">Operational:</span> <strong style="color: #059669;">{{ health.healthy_count }}</strong></div>
+      <div><span style="color: var(--text-muted);">Degraded / Issues:</span> <strong style="color: {% if health.issue_count > 0 %}#dc2626{% else %}#64748b{% endif %};">{{ health.issue_count }}</strong></div>
+    </div>
+  </div>
+
+  <!-- 3. THE 8 SUBSYSTEM HEALTH CARDS -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    {% for svc in services %}
+    <div class="platform-kpi-card" style="padding: 20px 22px; --kpi-accent: {% if svc.status_code == 'healthy' %}#10b981{% elif svc.status_code == 'warning' %}#f59e0b{% else %}#ef4444{% endif %}; min-height: 220px;">
+      <div>
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; {% if svc.status_code == 'healthy' %}background: rgba(16, 185, 129, 0.12); color: #059669;{% elif svc.status_code == 'warning' %}background: rgba(245, 158, 11, 0.12); color: #d97706;{% else %}background: rgba(239, 68, 68, 0.12); color: #dc2626;{% endif %}">
+              {% if svc.icon == 'server' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
+              {% elif svc.icon == 'database' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+              {% elif svc.icon == 'layers' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+              {% elif svc.icon == 'cpu' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="15" x2="23" y2="15"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="15" x2="4" y2="15"/></svg>
+              {% elif svc.icon == 'clock' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              {% elif svc.icon == 'file-text' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+              {% elif svc.icon == 'sparkles' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+              {% elif svc.icon == 'hard-drive' %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line></svg>
+              {% else %}
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle></svg>
+              {% endif %}
+            </div>
+            <div>
+              <div style="font-weight: 700; font-size: 1.02rem; color: var(--text-primary); line-height: 1.2;">{{ svc.name }}</div>
+              <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px;">{{ svc.category }}</div>
+            </div>
+          </div>
+          {% if svc.status_code == 'healthy' %}
+            <span class="badge-sub badge-sub-active">Operational</span>
+          {% elif svc.status_code == 'warning' %}
+            <span class="badge-sub badge-sub-suspended">Warning</span>
+          {% else %}
+            <span class="badge-sub badge-sub-expired">Unavailable</span>
+          {% endif %}
+        </div>
+
+        <div style="margin: 12px 0 8px;">
+          <div style="font-size: 0.88rem; font-weight: 600; color: {% if svc.status_code == 'healthy' %}#047857{% elif svc.status_code == 'warning' %}#b45309{% else %}#b91c1c{% endif %};">
+            {{ svc.summary }}
+          </div>
+          <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 4px 0 0; line-height: 1.45;">
+            {{ svc.details }}
+          </p>
+        </div>
+      </div>
+
+      <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle, #f1f5f9); display: flex; flex-direction: column; gap: 6px;">
+        {% for key, val in svc.details_dict.items %}
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem;">
+            <span style="color: var(--text-muted);">{{ key }}:</span>
+            <span style="font-weight: 600; color: var(--text-primary); font-family: monospace;">{{ val }}</span>
+          </div>
+        {% empty %}
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem;">
+            <span style="color: var(--text-muted);">Status:</span>
+            <span style="font-weight: 600; color: var(--text-primary);">{{ svc.status }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- 4. SECURITY NOTICE -->
+  <div class="platform-panel" style="padding: 14px 20px; display: flex; align-items: center; gap: 12px; font-size: 0.82rem; color: var(--text-muted);">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #64748b; flex-shrink: 0;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+    <span>
+      <strong style="color: var(--text-secondary);">Platform Security Guarantee:</strong> Subsystem health probes execute lightweight ping commands. Passwords, API tokens, connection strings, and filesystem trees are strictly masked in compliance with platform zero-trust standards.
+    </span>
+  </div>
+
+</div>
+{% endblock %}

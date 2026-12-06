@@ -1,0 +1,17 @@
+Hello {{ recipient_name }},
+
+{{ actor_name|default:'A team member' }} left a {{ comment_type|lower|default:'comment' }} on Invoice {{ invoice_number }}.
+
+Invoice Number: {{ invoice_number }}
+Vendor: {{ vendor_name }}
+Author: {{ actor_name|default:'User' }}
+
+Message:
+"{{ comment_text }}"
+
+View Conversation:
+{{ invoice_url }}
+
+--
+AI Invoice Assistant
+To manage your notification alerts, visit: {{ preferences_url|default:'#' }}

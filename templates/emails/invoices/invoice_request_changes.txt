@@ -1,0 +1,19 @@
+Hello {{ recipient_name }},
+
+Changes have been requested on Invoice {{ invoice_number }} from {{ vendor_name }} by {{ actor_name|default:'Reviewer' }}.
+
+Invoice Number: {{ invoice_number }}
+Vendor: {{ vendor_name }}
+{% if previous_status %}Previous Status: {{ previous_status }}{% endif %}
+New Status: Changes Requested
+{% if total_formatted %}Total: {{ total_formatted }}{% endif %}
+
+Requested Changes / Remarks:
+{{ remarks|default:notes|default:'Please review and revise the requested fields.' }}
+
+View Invoice to make corrections:
+{{ invoice_url }}
+
+--
+AI Invoice Assistant
+To manage your notification alerts, visit: {{ preferences_url|default:'#' }}

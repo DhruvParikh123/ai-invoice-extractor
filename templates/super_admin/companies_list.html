@@ -1,0 +1,473 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Companies Management | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- Hero Header -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Companies Management</span>
+          <span class="platform-brand-badge">{{ total_companies }} Organizations</span>
+        </h1>
+        <p>
+          Oversee multi-tenant workspaces, evaluate onboarding health, review tax identifiers, and manage tenant lifecycles.
+        </p>
+      </div>
+      <div>
+        <button type="button" class="btn-platform-primary" onclick="openCreateCompanyModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          New Organization
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Counter Cards -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px;">
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #6d28d9;">
+      <span class="platform-kpi-label">Total Organizations</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px;">{{ total_companies }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #10b981;">
+      <span class="platform-kpi-label">Active Workspaces</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #047857;">{{ active_companies }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #64748b;">
+      <span class="platform-kpi-label">Inactive Workspaces</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #64748b;">{{ inactive_companies }}</div>
+    </div>
+  </div>
+
+  <!-- Filter & Search Toolbar -->
+  <div class="platform-panel" style="padding: 16px 20px; margin-bottom: 20px;">
+    <form method="get" class="platform-toolbar" style="margin-bottom: 0;">
+      <div class="platform-filter-group">
+        <!-- Search Box -->
+        <div class="platform-search-box">
+          <svg class="platform-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" name="search" value="{{ search_query }}" placeholder="Search company name, legal entity, tax ID...">
+        </div>
+
+        <!-- Status Filter -->
+        <select name="status" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+          <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+        </select>
+
+        <!-- Package Filter -->
+        <select name="package" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Packages</option>
+          {% for pkg in packages %}
+          <option value="{{ pkg.slug }}" {% if package_filter == pkg.slug %}selected{% endif %}>{{ pkg.name }}</option>
+          {% endfor %}
+        </select>
+
+        <button type="submit" class="btn-platform-secondary">Filter</button>
+        {% if search_query or status_filter or package_filter %}
+        <a href="{% url 'super_admin:companies' %}" class="btn-platform-secondary" style="color: #dc2626;">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Companies Table Panel -->
+  <div class="platform-panel" style="padding: 0; overflow: hidden;">
+    <div class="table-responsive platform-table-wrap" style="overflow-x: auto;">
+      <table class="platform-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Legal Name</th>
+            <th>Tax ID</th>
+            <th>Users</th>
+            <th>Invoices</th>
+            <th>Subscription</th>
+            <th>Status</th>
+            <th>Registered</th>
+            <th style="text-align: right; padding-right: 20px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if companies %}
+            {% for c in companies %}
+            <tr>
+              <td>
+                <div style="font-weight: 700; color: var(--text-primary); font-size: 0.92rem;">
+                  <a href="{% url 'super_admin:company_detail' c.id %}" style="color: inherit; text-decoration: none;" class="hover-underline">
+                    {{ c.name }}
+                  </a>
+                </div>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">{{ c.city|default:'' }}{% if c.city and c.country %}, {% endif %}{{ c.country }}</div>
+              </td>
+              <td>{{ c.legal_name|default:"—" }}</td>
+              <td>
+                {% if c.tax_id %}
+                  <span style="font-family: monospace; font-size: 0.8rem; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">{{ c.tax_id }}</span>
+                {% else %}
+                  <span style="color: var(--text-muted);">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <span style="font-weight: 600;">{{ c.user_count }}</span>
+              </td>
+              <td>
+                <span style="font-weight: 600;">{{ c.invoice_count }}</span>
+              </td>
+              <td>
+                {% with sub=c.subscriptions.first %}
+                  {% if sub %}
+                    <span class="badge-sub {% if sub.status == 'ACTIVE' %}badge-sub-active{% elif sub.status == 'TRIAL' %}badge-sub-trial{% elif sub.status == 'EXPIRED' %}badge-sub-expired{% else %}badge-sub-suspended{% endif %}">
+                      {{ sub.package.name }} ({{ sub.get_status_display }})
+                    </span>
+                  {% else %}
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">No subscription</span>
+                  {% endif %}
+                {% endwith %}
+              </td>
+              <td>
+                {% if c.is_active %}
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 9px; border-radius: 999px;">Active</span>
+                {% else %}
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 3px 9px; border-radius: 999px;">Inactive</span>
+                {% endif %}
+              </td>
+              <td style="font-size: 0.78rem; color: var(--text-muted);">
+                {{ c.created_at|date:"M d, Y" }}
+              </td>
+              <td style="text-align: right; padding-right: 20px;">
+                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                  <!-- Enter Company / Impersonate Admin -->
+                  <button type="button" class="table-action-btn" onclick="handleEnterCompany({{ c.id }}, '{{ c.name|escapejs }}')" title="Enter Company Portal (Impersonate Admin)" style="color: #6366f1;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                      <polyline points="10 17 15 12 10 7"></polyline>
+                      <line x1="15" y1="12" x2="3" y2="12"></line>
+                    </svg>
+                  </button>
+                  <!-- View Details -->
+                  <a href="{% url 'super_admin:company_detail' c.id %}" class="table-action-btn" title="View Company Workspace">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  </a>
+                  <!-- Quick Edit -->
+                  <button type="button" class="table-action-btn" onclick="openEditCompanyModal({{ c.id }}, '{{ c.name|escapejs }}', '{{ c.legal_name|default:''|escapejs }}', '{{ c.tax_id|default:''|escapejs }}', '{{ c.email|default:''|escapejs }}', '{{ c.phone|default:''|escapejs }}', '{{ c.website|default:''|escapejs }}', '{{ c.default_currency|default:'USD' }}', '{{ c.country|default:'United States'|escapejs }}')" title="Edit Company Information">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+                  <!-- Toggle Active Status -->
+                  <button type="button" class="table-action-btn {% if c.is_active %}btn-danger-action{% else %}btn-success-action{% endif %}" onclick="confirmToggleCompanyStatus({{ c.id }}, '{{ c.name|escapejs }}', {{ c.is_active|yesno:'true,false' }})" title="{% if c.is_active %}Deactivate Organization{% else %}Activate Organization{% endif %}">
+                    {% if c.is_active %}
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                      </svg>
+                    {% else %}
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    {% endif %}
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="9" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">No companies found</div>
+                <div style="font-size: 0.85rem;">Try modifying your search query or filter options.</div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% include 'super_admin/includes/pagination_bar.html' with page_obj=page_obj item_label='companies' %}
+  </div>
+</div>
+
+<!-- MODAL 1: CREATE ORGANIZATION -->
+<div id="createCompanyModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Create New Organization</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeCreateCompanyModal()">&times;</button>
+    </div>
+    <form id="createCompanyForm" onsubmit="handleCreateCompany(event)">
+      <div class="platform-modal-body">
+        <div class="platform-form-grid">
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Company Operating Name *</label>
+            <input type="text" id="newCompName" class="platform-form-input" required placeholder="e.g. Acme Corporation">
+          </div>
+          <div class="platform-form-group">
+            <label>Legal Entity Name</label>
+            <input type="text" id="newCompLegal" class="platform-form-input" placeholder="e.g. Acme Corp LLC">
+          </div>
+          <div class="platform-form-group">
+            <label>Tax ID / EIN / VAT</label>
+            <input type="text" id="newCompTax" class="platform-form-input" placeholder="e.g. US123456789">
+          </div>
+          <div class="platform-form-group">
+            <label>Contact Email</label>
+            <input type="email" id="newCompEmail" class="platform-form-input" placeholder="billing@acme.com">
+          </div>
+          <div class="platform-form-group">
+            <label>Default Currency</label>
+            <select id="newCompCurrency" class="platform-form-input">
+              <option value="USD" {% if default_currency == 'USD' %}selected{% endif %}>USD - US Dollar ($)</option>
+              <option value="EUR" {% if default_currency == 'EUR' %}selected{% endif %}>EUR - Euro (€)</option>
+              <option value="GBP" {% if default_currency == 'GBP' %}selected{% endif %}>GBP - British Pound (£)</option>
+              <option value="INR" {% if default_currency == 'INR' %}selected{% endif %}>INR - Indian Rupee (₹)</option>
+              <option value="CAD" {% if default_currency == 'CAD' %}selected{% endif %}>CAD - Canadian Dollar (CA$)</option>
+              <option value="AUD" {% if default_currency == 'AUD' %}selected{% endif %}>AUD - Australian Dollar (A$)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeCreateCompanyModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Create Organization</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 2: EDIT COMPANY -->
+<div id="editCompanyModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Edit Organization Details</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeEditCompanyModal()">&times;</button>
+    </div>
+    <form id="editCompanyForm" onsubmit="handleEditCompany(event)">
+      <input type="hidden" id="editCompId">
+      <div class="platform-modal-body">
+        <div class="platform-form-grid">
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Company Operating Name *</label>
+            <input type="text" id="editCompName" class="platform-form-input" required>
+          </div>
+          <div class="platform-form-group">
+            <label>Legal Entity Name</label>
+            <input type="text" id="editCompLegal" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Tax ID / VAT</label>
+            <input type="text" id="editCompTax" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Billing Email</label>
+            <input type="email" id="editCompEmail" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Phone Number</label>
+            <input type="text" id="editCompPhone" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Default Currency</label>
+            <input type="text" id="editCompCurrency" class="platform-form-input" maxlength="3">
+          </div>
+          <div class="platform-form-group">
+            <label>Country</label>
+            <input type="text" id="editCompCountry" class="platform-form-input">
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeEditCompanyModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 3: TOGGLE STATUS CONFIRMATION -->
+<div id="toggleCompanyStatusModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog" style="max-width: 480px;">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title" id="toggleCompModalTitle">Confirm Action</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeToggleCompanyStatusModal()">&times;</button>
+    </div>
+    <div class="platform-modal-body">
+      <p id="toggleCompModalDesc" style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5;"></p>
+      <div style="font-size: 0.8rem; color: var(--text-muted); background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px; margin-top: 14px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        Data safety guaranteed: Company documents, invoices, and audit records will NOT be deleted.
+      </div>
+    </div>
+    <div class="platform-modal-footer">
+      <button type="button" class="btn-platform-secondary" onclick="closeToggleCompanyStatusModal()">Cancel</button>
+      <button type="button" id="toggleCompConfirmBtn" class="btn-platform-primary" onclick="executeToggleCompanyStatus()">Confirm</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentToggleCompanyId = null;
+
+function openCreateCompanyModal() {
+  document.getElementById('createCompanyModal').style.display = 'flex';
+}
+function closeCreateCompanyModal() {
+  document.getElementById('createCompanyModal').style.display = 'none';
+}
+
+function openEditCompanyModal(id, name, legal, tax, email, phone, website, currency, country) {
+  document.getElementById('editCompId').value = id;
+  document.getElementById('editCompName').value = name;
+  document.getElementById('editCompLegal').value = legal;
+  document.getElementById('editCompTax').value = tax;
+  document.getElementById('editCompEmail').value = email;
+  document.getElementById('editCompPhone').value = phone;
+  document.getElementById('editCompCurrency').value = currency;
+  document.getElementById('editCompCountry').value = country;
+  document.getElementById('editCompanyModal').style.display = 'flex';
+}
+function closeEditCompanyModal() {
+  document.getElementById('editCompanyModal').style.display = 'none';
+}
+
+function confirmToggleCompanyStatus(id, name, isActive) {
+  currentToggleCompanyId = id;
+  const title = isActive ? 'Deactivate Organization' : 'Activate Organization';
+  const desc = isActive
+    ? `Are you sure you want to deactivate "${name}"? Normal users belonging to this company will be prevented from signing in until re-activated.`
+    : `Are you sure you want to re-activate "${name}"? Company users will regain normal workspace access.`;
+  
+  document.getElementById('toggleCompModalTitle').textContent = title;
+  document.getElementById('toggleCompModalDesc').textContent = desc;
+  const confirmBtn = document.getElementById('toggleCompConfirmBtn');
+  confirmBtn.textContent = isActive ? 'Deactivate' : 'Activate';
+  confirmBtn.style.background = isActive ? '#dc2626' : '#059669';
+  document.getElementById('toggleCompanyStatusModal').style.display = 'flex';
+}
+function closeToggleCompanyStatusModal() {
+  document.getElementById('toggleCompanyStatusModal').style.display = 'none';
+  currentToggleCompanyId = null;
+}
+
+async function handleCreateCompany(e) {
+  e.preventDefault();
+  const payload = {
+    name: document.getElementById('newCompName').value,
+    legal_name: document.getElementById('newCompLegal').value,
+    tax_id: document.getElementById('newCompTax').value,
+    email: document.getElementById('newCompEmail').value,
+    default_currency: document.getElementById('newCompCurrency').value,
+  };
+  try {
+    const res = await fetch('/super-admin/api/companies/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error || 'Failed to create organization.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred. Please try again.');
+  }
+}
+
+async function handleEditCompany(e) {
+  e.preventDefault();
+  const id = document.getElementById('editCompId').value;
+  const payload = {
+    name: document.getElementById('editCompName').value,
+    legal_name: document.getElementById('editCompLegal').value,
+    tax_id: document.getElementById('editCompTax').value,
+    email: document.getElementById('editCompEmail').value,
+    phone: document.getElementById('editCompPhone').value,
+    default_currency: document.getElementById('editCompCurrency').value,
+    country: document.getElementById('editCompCountry').value,
+  };
+  try {
+    const res = await fetch(`/super-admin/api/companies/${id}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error || 'Failed to update company.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+async function executeToggleCompanyStatus() {
+  if (!currentToggleCompanyId) return;
+  try {
+    const res = await fetch(`/super-admin/api/companies/${currentToggleCompanyId}/toggle-status/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      }
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error || 'Failed to change company status.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+
+{% include 'includes/impersonate_company_modal.html' %}
+{% endblock %}

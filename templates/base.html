@@ -1,0 +1,63 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+  <meta name="description" content="{{ platform_name|default:'AI Invoice Assistant' }} - Enterprise AI-powered invoice management, autonomous extraction, vendor audits, and document workflows.">
+  <meta name="keywords" content="AI, Invoices, Accounts Payable, OCR, Document Parsing, Financial Automation">
+  <meta name="theme-color" content="#ffffff">
+  
+  <title>{% block title %}{{ platform_name|default:'AI Invoice Assistant' }}{% endblock %}</title>
+
+  <!-- Google Fonts Preconnect -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Core Theme CSS -->
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+  <link rel="stylesheet" href="{% static 'css/sidebar.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard_views.css' %}">
+  <link rel="stylesheet" href="{% static 'css/impersonation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/messages.css' %}">
+  {% block extra_css %}{% endblock %}
+
+  <script>
+    window.PLATFORM_SETTINGS = {
+      platformName: "{{ platform_name|default:'AI Invoice Assistant'|escapejs }}",
+      supportEmail: "{{ support_email|default:''|escapejs }}",
+      supportPhone: "{{ support_phone|default:''|escapejs }}",
+      defaultTimezone: "{{ default_timezone|default:'UTC'|escapejs }}",
+      dateFormat: "{{ date_format|default:'YYYY-MM-DD'|escapejs }}",
+      defaultCurrency: "{{ default_currency|default:'USD'|escapejs }}",
+      maxUploadSizeMb: {{ max_upload_size_mb|default:25 }},
+      allowedExtensions: "{{ allowed_file_extensions|default:'.pdf,.png,.jpg,.jpeg,.tiff,.tif'|escapejs }}"
+    };
+  </script>
+</head>
+<body class="{% if request.is_impersonating %}is-impersonating-active{% endif %}">
+  {% if request.is_impersonating %}
+    {% include 'includes/impersonation_banner.html' %}
+  {% endif %}
+
+  <!-- Ambient Atmosphere Elements (Background Layer: z-index 0) -->
+  <div class="auth-bg-layer" aria-hidden="true">
+    <div class="auth-mesh-grid"></div>
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
+    <div class="ambient-orb ambient-orb-3"></div>
+    <div class="mouse-spotlight"></div>
+  </div>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{% static 'js/auth.js' %}"></script>
+  <script src="{% static 'js/sidebar.js' %}"></script>
+  <script src="{% static 'js/app_common.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

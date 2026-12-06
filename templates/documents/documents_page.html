@@ -1,0 +1,1006 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Documents | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='documents' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Documents' %}
+
+    <main class="app-main-content">
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+      <!-- SECTION: DOCUMENTS -->
+      <div id="sectionDocuments">
+        <!-- 1. Page Header -->
+        <div class="doc-page-header">
+          <div class="doc-header-titles">
+            <h1 class="doc-title">Documents</h1>
+            <p class="doc-subtitle">Manage invoices and supporting documents in one place.</p>
+          </div>
+          <div class="doc-header-actions">
+            {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' or user.role == 'ACCOUNTANT' %}
+            <a href="{% url 'document_upload_page' %}" class="btn-primary-action" id="btnUploadDocument">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>Upload Document</span>
+            </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. Filter & Search Controls Card -->
+        <div class="doc-filter-card">
+          <!-- Top Row: Search Input, Status Filter, and Counter -->
+          <div class="doc-toolbar-top">
+            <div class="doc-search-wrapper">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="doc-search-icon">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="docSearchInput" class="doc-search-input" placeholder="Search by name, invoice #, or type...">
+              <button type="button" id="btnClearSearch" class="doc-clear-search-btn" title="Clear search" style="display: none;" onclick="clearDocSearch()">
+                &times;
+              </button>
+            </div>
+
+            <div class="doc-toolbar-right">
+              <div class="doc-status-filter-wrapper">
+                <label for="docStatusFilter" class="doc-status-label">Status</label>
+                <select id="docStatusFilter" class="doc-status-select" onchange="handleDocStatusChange(this.value)">
+                  <option value="ALL">All Statuses</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="PROCESSING">Processing</option>
+                  <option value="UPLOADED">Uploaded</option>
+                  <option value="FAILED">Failed</option>
+                </select>
+              </div>
+
+              <div class="doc-counter-tag" id="docCountBadge">
+                Showing {{ documents|length }} document{{ documents|length|pluralize }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Document Type Filter Pills & Clear Filters Action -->
+          <div class="doc-type-filter-bar">
+            <div class="filter-pills-bar" id="docTypeFilterBar">
+              <button type="button" class="filter-pill active" data-type="ALL" onclick="filterDocsByType('ALL', this)">
+                All
+              </button>
+              <button type="button" class="filter-pill" data-type="ORIGINAL_INVOICE" onclick="filterDocsByType('ORIGINAL_INVOICE', this)">
+                Original Invoice
+              </button>
+              <button type="button" class="filter-pill" data-type="PURCHASE_ORDER" onclick="filterDocsByType('PURCHASE_ORDER', this)">
+                Purchase Order
+              </button>
+              <button type="button" class="filter-pill" data-type="RECEIPT" onclick="filterDocsByType('RECEIPT', this)">
+                Receipt
+              </button>
+              <button type="button" class="filter-pill" data-type="DELIVERY_CHALLAN" onclick="filterDocsByType('DELIVERY_CHALLAN', this)">
+                Delivery Challan
+              </button>
+              <button type="button" class="filter-pill" data-type="SUPPORTING_DOCUMENT" onclick="filterDocsByType('SUPPORTING_DOCUMENT', this)">
+                Supporting
+              </button>
+              <button type="button" class="filter-pill" data-type="OTHER" onclick="filterDocsByType('OTHER', this)">
+                Other
+              </button>
+            </div>
+
+            <button type="button" id="btnResetFilters" class="btn-reset-filters" style="display: none;" onclick="resetAllDocFilters()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+              <span>Clear Filters</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Documents Table Card -->
+        <div class="content-card doc-table-card">
+          <div class="table-responsive">
+            <table class="data-table" id="documentsTable">
+              <thead>
+                <tr>
+                  <th style="min-width: 250px;">Document</th>
+                  <th style="min-width: 140px;">Type</th>
+                  <th style="min-width: 150px;">Linked Invoice</th>
+                  <th style="min-width: 140px;">Status</th>
+                  <th style="min-width: 110px;">Uploaded By</th>
+                  <th style="min-width: 120px;">Uploaded Date</th>
+                  <th style="text-align: right; min-width: 130px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="documentsTableBody">
+                {% if documents %}
+                  {% for doc in documents %}
+                  <tr class="doc-row" id="docRow{{ doc.id }}"
+                      data-id="{{ doc.id }}"
+                      data-name="{{ doc.file_name|escapejs }}"
+                      data-type="{{ doc.document_type }}"
+                      data-status="{{ doc.status }}"
+                      data-search="{{ doc.file_name|lower }} {{ doc.invoice.invoice_number|default:''|lower }} {{ doc.invoice.vendor.name|default:''|lower }} {{ doc.get_document_type_display|lower }} {{ doc.description|default:''|lower }} {{ doc.uploaded_by.username|default:''|lower }}">
+                    <!-- Document Name + Extension Box -->
+                    <td>
+                      <div class="doc-name-cell">
+                        <div class="doc-type-icon-box {% if 'PDF' in doc.file_type %}icon-pdf{% elif 'PNG' in doc.file_type or 'JPG' in doc.file_type or 'JPEG' in doc.file_type %}icon-img{% else %}icon-file{% endif %}">
+                          {% if 'PDF' in doc.file_type %}
+                            PDF
+                          {% elif 'PNG' in doc.file_type or 'JPG' in doc.file_type or 'JPEG' in doc.file_type %}
+                            IMG
+                          {% else %}
+                            {{ doc.file_type|slice:":3"|upper|default:"DOC" }}
+                          {% endif %}
+                        </div>
+                        <div class="doc-info-block">
+                          <div class="doc-title-text" title="{{ doc.file_name }}">{{ doc.file_name }}</div>
+                          <div class="doc-meta-text">
+                            <span>{{ doc.file_size|filesizeformat }}</span>
+                            {% if doc.description %}
+                              <span class="doc-meta-bullet">&bull;</span>
+                              <span class="doc-desc-inline" title="{{ doc.description }}">{{ doc.description }}</span>
+                            {% endif %}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <!-- Document Type Badge -->
+                    <td>
+                      <span class="badge-doc-type {% if doc.document_type == 'ORIGINAL_INVOICE' %}type-original-invoice{% elif doc.document_type == 'PURCHASE_ORDER' %}type-purchase-order{% elif doc.document_type == 'RECEIPT' %}type-receipt{% elif doc.document_type == 'DELIVERY_CHALLAN' %}type-delivery-challan{% elif doc.document_type == 'SUPPORTING_DOCUMENT' %}type-supporting-document{% else %}type-other{% endif %}">
+                        {{ doc.get_document_type_display }}
+                      </span>
+                    </td>
+
+                    <!-- Linked Invoice vs Standalone -->
+                    <td>
+                      {% if doc.invoice %}
+                        <a href="{% url 'invoice_detail_page' doc.invoice.id %}" class="doc-linked-invoice-link" title="Open Invoice {{ doc.invoice.invoice_number }}">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                          </svg>
+                          <span>#{{ doc.invoice.invoice_number }}</span>
+                        </a>
+                        {% if doc.invoice.vendor %}
+                          <div class="doc-vendor-subtext" title="{{ doc.invoice.vendor.name }}">{{ doc.invoice.vendor.name }}</div>
+                        {% endif %}
+                      {% else %}
+                        <span class="badge-standalone" title="Standalone document">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="8" y1="12" x2="16" y2="12"></line>
+                          </svg>
+                          <span>Standalone</span>
+                        </span>
+                      {% endif %}
+                    </td>
+
+                    <!-- Processing Status -->
+                    <td class="doc-status-cell" id="statusCell{{ doc.id }}">
+                      {% if doc.status == 'COMPLETED' %}
+                        <span class="badge-status status-completed" title="Extraction completed successfully">
+                          <span class="status-dot"></span>
+                          <span>Completed</span>
+                        </span>
+                        <div class="status-subtext status-subtext-success">Extraction complete</div>
+                      {% elif doc.status == 'PROCESSING' %}
+                        <span class="badge-status status-processing" title="OCR and AI extraction in progress">
+                          <span class="status-dot"></span>
+                          <span>Processing...</span>
+                        </span>
+                        <div class="status-subtext status-subtext-info">OCR &amp; AI in progress</div>
+                      {% elif doc.status == 'FAILED' %}
+                        <span class="badge-status status-failed" title="Processing failed">
+                          <span class="status-dot"></span>
+                          <span>Processing Failed</span>
+                        </span>
+                        <div class="status-subtext status-subtext-danger" title="{{ doc.last_processing_error|default:'The document could not be processed.' }}">The document could not be processed</div>
+                      {% else %}
+                        <span class="badge-status status-uploaded" title="Uploaded and waiting for processing">
+                          <span class="status-dot"></span>
+                          <span>Uploaded</span>
+                        </span>
+                        <div class="status-subtext status-subtext-muted">Waiting to process</div>
+                      {% endif %}
+                    </td>
+
+                    <!-- Uploaded By -->
+                    <td>
+                      <div class="doc-uploader-cell">
+                        <div class="uploader-name">{{ doc.uploaded_by.username|default:"System" }}</div>
+                      </div>
+                    </td>
+
+                    <!-- Uploaded Date -->
+                    <td>
+                      <div class="doc-date-primary">{{ doc.uploaded_at|date:"M d, Y" }}</div>
+                      <div class="doc-date-time">{{ doc.uploaded_at|date:"H:i" }}</div>
+                    </td>
+
+                    <!-- Actions: View, Download, Delete, Retry -->
+                    <td style="text-align: right;">
+                      <div class="action-buttons-group" style="justify-content: flex-end;">
+                        {% if doc.file_url %}
+                          <!-- VIEW BUTTON -->
+                          <button type="button" class="btn-action btn-action-view" title="Preview Document"
+                                  onclick="openPreviewModal('{{ doc.file_url|escapejs }}', '{{ doc.file_name|escapejs }}', '{{ doc.file_type }}', '{{ doc.get_document_type_display|escapejs }}')">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                              <circle cx="12" cy="3" r="3"></circle>
+                            </svg>
+                            <span>View</span>
+                          </button>
+
+                          <!-- DOWNLOAD BUTTON -->
+                          <a href="{{ doc.file_url }}" download="{{ doc.file_name }}" class="btn-action btn-action-download" title="Download File">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                              <polyline points="7 10 12 15 17 10"></polyline>
+                              <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Download</span>
+                          </a>
+                        {% else %}
+                          <span style="font-size: 0.75rem; color: var(--text-muted); font-style: italic;">No file</span>
+                        {% endif %}
+
+                        {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' %}
+                          <!-- DELETE BUTTON (Guarded by permission) -->
+                          <button type="button" class="btn-action btn-action-delete" title="Delete Document"
+                                  onclick="openDeleteModal('{{ doc.id }}', '{{ doc.file_name|escapejs }}')">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <polyline points="3 6 5 6 21 6"></polyline>
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                            <span>Delete</span>
+                          </button>
+                        {% endif %}
+
+                        {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' or user.role == 'ACCOUNTANT' %}
+                          {% if doc.status == 'FAILED' or doc.status == 'UPLOADED' %}
+                            <!-- RETRY BUTTON -->
+                            <button type="button" class="btn-action btn-action-retry" title="Retry Processing"
+                                    id="btnRetryDoc{{ doc.id }}"
+                                    onclick="retryDocumentFromTable('{{ doc.id }}', '{{ doc.file_name|escapejs }}')">
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="23 4 23 10 17 10"></polyline>
+                                <polyline points="1 20 1 14 7 14"></polyline>
+                                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                              </svg>
+                              <span>Retry</span>
+                            </button>
+                          {% endif %}
+                        {% endif %}
+                      </div>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                {% endif %}
+
+                <!-- No Documents in Database (Empty State) -->
+                <tr id="emptyTableRow" {% if documents %}style="display: none;"{% endif %}>
+                  <td colspan="7">
+                    <div class="empty-state">
+                      <div class="empty-icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                          <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                      </div>
+                      <h3 style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; margin-bottom: 6px;">
+                        No documents yet.
+                      </h3>
+                      <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 20px;">
+                        Upload an invoice or supporting document to get started.
+                      </p>
+                      <a href="{% url 'document_upload_page' %}" class="btn-primary-action">
+                        <span>Upload Document</span>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- No Results Matching Active Filters -->
+                <tr id="noResultsRow" style="display: none;">
+                  <td colspan="7">
+                    <div class="empty-state">
+                      <div class="empty-icon" style="background: #f1f5f9; color: var(--text-muted);">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="11" cy="11" r="8"></circle>
+                          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                          <line x1="8" y1="11" x2="14" y2="11"></line>
+                        </svg>
+                      </div>
+                      <h3 style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; margin-bottom: 6px;">
+                        No documents match your current filters.
+                      </h3>
+                      <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 20px;">
+                        Try modifying your search terms, changing document type, or clearing active filters.
+                      </p>
+                      <button type="button" class="btn-action" style="padding: 8px 18px; color: var(--accent-primary); border-color: var(--accent-primary);" onclick="resetAllDocFilters()">
+                        <span>Clear Filters</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 4. Pagination Footer -->
+          <div class="pagination-footer" id="docPaginationFooter" style="padding: 14px 20px;">
+            <div class="pagination-info" id="docPaginationInfo">
+              Showing 1 to 10 of {{ documents|length }} documents
+            </div>
+            <div class="pagination-controls">
+              <button type="button" class="btn-page-nav" id="btnDocPrevPage" onclick="changeDocPage(-1)">
+                &larr; Previous
+              </button>
+              <div class="pagination-pages" id="docPaginationPages"></div>
+              <button type="button" class="btn-page-nav" id="btnDocNextPage" onclick="changeDocPage(1)">
+                Next &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 1. PREVIEW MODAL (PDF / Image / Preview)   -->
+<!-- ========================================== -->
+<div class="modal-overlay" id="previewModal">
+  <div class="preview-modal-dialog">
+    <div class="modal-header">
+      <div class="modal-title-box">
+        <span class="modal-title-text" id="previewModalTitle">Document Preview</span>
+        <span class="badge-doc-type type-original-invoice" id="previewModalTypeBadge">Document</span>
+      </div>
+      <div class="modal-ctrls">
+        <a href="#" target="_blank" id="previewModalOpenNewTab" class="btn-modal-link" title="Open in new window">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+          <span>Open in New Tab</span>
+        </a>
+        <button type="button" class="btn-modal-close" onclick="closePreviewModal()">&times;</button>
+      </div>
+    </div>
+    <div class="modal-body" id="previewModalBody">
+      <!-- Injected iframe or image -->
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- 2. CONFIRM DELETE DIALOG MODAL             -->
+<!-- ========================================== -->
+<div class="modal-overlay" id="deleteConfirmModal">
+  <div class="confirm-dialog">
+    <div class="confirm-icon-box">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        <line x1="10" y1="11" x2="10" y2="17"></line>
+        <line x1="14" y1="11" x2="14" y2="17"></line>
+      </svg>
+    </div>
+    <h3 class="confirm-title">Delete Document?</h3>
+    <p class="confirm-desc">
+      Are you sure you want to permanently delete <strong id="deleteTargetDocName" style="color: var(--text-primary);"></strong>?<br>
+      This action will delete the file and remove it from your company's records.
+    </p>
+    <div class="confirm-actions">
+      <button type="button" class="btn-confirm-cancel" onclick="closeDeleteModal()">Cancel</button>
+      <button type="button" class="btn-confirm-delete" id="btnConfirmDelete" onclick="executeDeleteDocument()">Delete Document</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentDeleteDocId = null;
+  let selectedTypeFilter = 'ALL';
+  let selectedStatusFilter = 'ALL';
+  const processingPollers = new Map();
+
+  // Auto-init on page load
+  document.addEventListener('DOMContentLoaded', function () {
+    // 1. Initialize filters from URL parameters if provided
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialType = urlParams.get('type') || 'ALL';
+    const initialStatus = urlParams.get('status') || 'ALL';
+    const initialSearch = urlParams.get('search') || '';
+
+    selectedTypeFilter = initialType;
+    selectedStatusFilter = initialStatus;
+
+    const searchInput = document.getElementById('docSearchInput');
+    if (searchInput && initialSearch) {
+      searchInput.value = initialSearch;
+      toggleClearSearchBtn(true);
+    }
+
+    const statusSelect = document.getElementById('docStatusFilter');
+    if (statusSelect && initialStatus) {
+      statusSelect.value = initialStatus;
+    }
+
+    const initialPage = parseInt(urlParams.get('page'), 10);
+    if (!isNaN(initialPage) && initialPage > 0) {
+      currentDocPage = initialPage;
+    }
+
+    // Set active type pill
+    const targetPill = document.querySelector(`.filter-pill[data-type="${initialType}"]`);
+    if (targetPill) {
+      document.querySelectorAll('.filter-pill').forEach(pill => pill.classList.remove('active'));
+      targetPill.classList.add('active');
+    }
+
+    // 2. Apply initial table filters
+    applyTableFilters();
+
+    // 3. Start auto-polling for documents that are currently PROCESSING
+    initProcessingPollers();
+  });
+
+  // Real-time table search filter with debounce
+  let searchDebounceTimeout = null;
+  const docSearchInput = document.getElementById('docSearchInput');
+  if (docSearchInput) {
+    docSearchInput.addEventListener('input', function () {
+      currentDocPage = 1;
+      toggleClearSearchBtn(this.value.length > 0);
+      clearTimeout(searchDebounceTimeout);
+      searchDebounceTimeout = setTimeout(() => {
+        applyTableFilters();
+        updateUrlParams();
+      }, 150);
+    });
+  }
+
+  function toggleClearSearchBtn(show) {
+    const btn = document.getElementById('btnClearSearch');
+    if (btn) {
+      btn.style.display = show ? 'flex' : 'none';
+    }
+  }
+
+  function clearDocSearch() {
+    if (docSearchInput) {
+      docSearchInput.value = '';
+      currentDocPage = 1;
+      toggleClearSearchBtn(false);
+      applyTableFilters();
+      updateUrlParams();
+      docSearchInput.focus();
+    }
+  }
+
+  function handleDocStatusChange(statusValue) {
+    selectedStatusFilter = statusValue;
+    currentDocPage = 1;
+    applyTableFilters();
+    updateUrlParams();
+  }
+
+  function filterDocsByType(type, element) {
+    selectedTypeFilter = type;
+    currentDocPage = 1;
+    document.querySelectorAll('.filter-pill').forEach(pill => pill.classList.remove('active'));
+    if (element) {
+      element.classList.add('active');
+    } else {
+      const pill = document.querySelector(`.filter-pill[data-type="${type}"]`);
+      if (pill) pill.classList.add('active');
+    }
+    applyTableFilters();
+    updateUrlParams();
+  }
+
+  function resetAllDocFilters() {
+    selectedTypeFilter = 'ALL';
+    selectedStatusFilter = 'ALL';
+    currentDocPage = 1;
+
+    if (docSearchInput) {
+      docSearchInput.value = '';
+      toggleClearSearchBtn(false);
+    }
+
+    const statusSelect = document.getElementById('docStatusFilter');
+    if (statusSelect) {
+      statusSelect.value = 'ALL';
+    }
+
+    document.querySelectorAll('.filter-pill').forEach(pill => pill.classList.remove('active'));
+    const allPill = document.querySelector('.filter-pill[data-type="ALL"]');
+    if (allPill) allPill.classList.add('active');
+
+    applyTableFilters();
+    updateUrlParams();
+  }
+
+  let currentDocPage = 1;
+  const docPageSize = 10;
+
+  function changeDocPage(delta) {
+    currentDocPage += delta;
+    applyTableFilters();
+    updateUrlParams();
+  }
+
+  function renderDocPagination(totalMatched, startIndex, endIndex, totalPages) {
+    const footer = document.getElementById('docPaginationFooter');
+    const infoEl = document.getElementById('docPaginationInfo');
+    const prevBtn = document.getElementById('btnDocPrevPage');
+    const nextBtn = document.getElementById('btnDocNextPage');
+    const pagesContainer = document.getElementById('docPaginationPages');
+
+    if (!footer) return;
+
+    if (totalMatched === 0) {
+      footer.style.display = 'none';
+      return;
+    }
+    footer.style.display = 'flex';
+
+    if (infoEl) {
+      const displayEnd = Math.min(endIndex, totalMatched);
+      const displayStart = totalMatched === 0 ? 0 : startIndex + 1;
+      infoEl.textContent = `Showing ${displayStart} to ${displayEnd} of ${totalMatched} document${totalMatched === 1 ? '' : 's'}`;
+    }
+
+    if (prevBtn) prevBtn.disabled = (currentDocPage <= 1);
+    if (nextBtn) nextBtn.disabled = (currentDocPage >= totalPages);
+
+    if (pagesContainer) {
+      pagesContainer.innerHTML = '';
+      for (let p = 1; p <= totalPages; p++) {
+        if (totalPages > 7 && Math.abs(p - currentDocPage) > 2 && p !== 1 && p !== totalPages) {
+          if (p === 2 || p === totalPages - 1) {
+            const span = document.createElement('span');
+            span.textContent = '...';
+            span.style.padding = '0 4px';
+            span.style.color = 'var(--text-muted)';
+            pagesContainer.appendChild(span);
+          }
+          continue;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-page-number ${p === currentDocPage ? 'active' : ''}`;
+        btn.textContent = p;
+        btn.onclick = () => {
+          currentDocPage = p;
+          applyTableFilters();
+          updateUrlParams();
+        };
+        pagesContainer.appendChild(btn);
+      }
+    }
+  }
+
+  function updateUrlParams() {
+    const params = new URLSearchParams();
+    const searchTerm = (docSearchInput ? docSearchInput.value : '').trim();
+
+    if (searchTerm) params.set('search', searchTerm);
+    if (selectedTypeFilter && selectedTypeFilter !== 'ALL') params.set('type', selectedTypeFilter);
+    if (selectedStatusFilter && selectedStatusFilter !== 'ALL') params.set('status', selectedStatusFilter);
+    if (currentDocPage > 1) params.set('page', currentDocPage);
+
+    const queryString = params.toString();
+    const newUrl = window.location.pathname + (queryString ? '?' + queryString : '');
+    window.history.replaceState({}, '', newUrl);
+  }
+
+  function applyTableFilters() {
+    const searchTerm = (docSearchInput ? docSearchInput.value : '').toLowerCase().trim();
+    const rows = document.querySelectorAll('.doc-row');
+    const totalDocsCount = rows.length;
+
+    const isFiltered = (selectedTypeFilter !== 'ALL') || (selectedStatusFilter !== 'ALL') || (searchTerm.length > 0);
+    const resetBtn = document.getElementById('btnResetFilters');
+    if (resetBtn) {
+      resetBtn.style.display = isFiltered ? 'inline-flex' : 'none';
+    }
+
+    const matchedRows = [];
+    rows.forEach(row => {
+      const rowType = row.getAttribute('data-type') || '';
+      const rowStatus = row.getAttribute('data-status') || '';
+      const rowSearchText = (row.getAttribute('data-search') || '').toLowerCase();
+
+      const matchesType = (selectedTypeFilter === 'ALL' || rowType === selectedTypeFilter);
+      const matchesStatus = (selectedStatusFilter === 'ALL' || rowStatus === selectedStatusFilter);
+      const matchesSearch = !searchTerm || rowSearchText.includes(searchTerm);
+
+      if (matchesType && matchesStatus && matchesSearch) {
+        matchedRows.push(row);
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    const totalMatched = matchedRows.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatched / docPageSize));
+    if (currentDocPage > totalPages) {
+      currentDocPage = 1;
+    }
+
+    const startIndex = (currentDocPage - 1) * docPageSize;
+    const endIndex = startIndex + docPageSize;
+
+    matchedRows.forEach((row, index) => {
+      if (index >= startIndex && index < endIndex) {
+        row.style.display = '';
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    // Render pagination footer
+    renderDocPagination(totalMatched, startIndex, endIndex, totalPages);
+
+    // Update document counter badge in filter card
+    const countBadge = document.getElementById('docCountBadge');
+    if (countBadge) {
+      if (totalDocsCount === 0) {
+        countBadge.textContent = '0 documents';
+      } else if (totalMatched === totalDocsCount) {
+        countBadge.textContent = `Showing ${totalMatched} document${totalMatched === 1 ? '' : 's'}`;
+      } else {
+        countBadge.textContent = `Showing ${totalMatched} of ${totalDocsCount} documents`;
+      }
+    }
+
+    // Toggle Empty state vs No Results state
+    const emptyTableRow = document.getElementById('emptyTableRow');
+    const noResultsRow = document.getElementById('noResultsRow');
+
+    if (totalDocsCount === 0) {
+      if (emptyTableRow) emptyTableRow.style.display = '';
+      if (noResultsRow) noResultsRow.style.display = 'none';
+    } else {
+      if (emptyTableRow) emptyTableRow.style.display = 'none';
+      if (noResultsRow) {
+        noResultsRow.style.display = (totalMatched === 0) ? '' : 'none';
+      }
+    }
+  }
+
+  // ==========================================
+  // VIEW / PREVIEW MODAL
+  // ==========================================
+  function openPreviewModal(fileUrl, fileName, fileType, typeDisplay) {
+    const modal = document.getElementById('previewModal');
+    const titleEl = document.getElementById('previewModalTitle');
+    const typeBadge = document.getElementById('previewModalTypeBadge');
+    const newTabLink = document.getElementById('previewModalOpenNewTab');
+    const bodyEl = document.getElementById('previewModalBody');
+
+    titleEl.textContent = fileName;
+    typeBadge.textContent = typeDisplay || 'Document';
+    newTabLink.href = fileUrl;
+
+    const upperType = (fileType || '').toUpperCase();
+    const isImage = ['PNG', 'JPG', 'JPEG', 'TIFF', 'TIF', 'WEBP', 'GIF'].some(ext => upperType.includes(ext));
+
+    if (isImage) {
+      bodyEl.innerHTML = `<img src="${fileUrl}" alt="${escapeHtml(fileName)}" class="preview-image">`;
+    } else {
+      // Default to iframe for PDF and other renderables
+      bodyEl.innerHTML = `<iframe src="${fileUrl}" class="preview-iframe" title="${escapeHtml(fileName)}"></iframe>`;
+    }
+
+    modal.classList.add('active');
+  }
+
+  function closePreviewModal() {
+    const modal = document.getElementById('previewModal');
+    if (modal) {
+      modal.classList.remove('active');
+      const bodyEl = document.getElementById('previewModalBody');
+      if (bodyEl) bodyEl.innerHTML = '';
+    }
+  }
+
+  // ==========================================
+  // DELETE DOCUMENT VIA DELETE API
+  // ==========================================
+  function openDeleteModal(docId, fileName) {
+    currentDeleteDocId = docId;
+    const nameEl = document.getElementById('deleteTargetDocName');
+    if (nameEl) nameEl.textContent = fileName;
+    const modal = document.getElementById('deleteConfirmModal');
+    if (modal) modal.classList.add('active');
+  }
+
+  function closeDeleteModal() {
+    const modal = document.getElementById('deleteConfirmModal');
+    if (modal) modal.classList.remove('active');
+    currentDeleteDocId = null;
+  }
+
+  async function executeDeleteDocument() {
+    if (!currentDeleteDocId) return;
+
+    const btn = document.getElementById('btnConfirmDelete');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Deleting...';
+    }
+
+    const csrfToken = getCookie('csrftoken');
+    const deleteEndpoint = `/api/documents/documents/${currentDeleteDocId}/delete/`;
+
+    try {
+      const response = await fetch(deleteEndpoint, {
+        method: 'DELETE',
+        headers: {
+          'X-CSRFToken': csrfToken,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok || response.status === 204 || response.status === 200) {
+        // Clear poller if any active
+        stopPollingDocument(currentDeleteDocId);
+
+        // Animate row removal
+        const targetRow = document.getElementById(`docRow${currentDeleteDocId}`);
+        if (targetRow) {
+          targetRow.classList.add('fade-out');
+          setTimeout(() => {
+            targetRow.remove();
+            applyTableFilters();
+          }, 300);
+        }
+
+        if (typeof showToast === 'function') {
+          showToast('Document deleted successfully.');
+        }
+        closeDeleteModal();
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        const msg = errorData.error || errorData.detail || 'Failed to delete document.';
+        if (typeof showToast === 'function') {
+          showToast(msg, false);
+        } else {
+          alert(msg);
+        }
+      }
+    } catch (err) {
+      console.error('Delete request error:', err);
+      if (typeof showToast === 'function') {
+        showToast('Network error while deleting document.', false);
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Delete Document';
+      }
+    }
+  }
+
+  // ==========================================
+  // RETRY PROCESSING
+  // ==========================================
+  async function retryDocumentFromTable(docId, fileName) {
+    const btn = document.getElementById(`btnRetryDoc${docId}`);
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>Queueing...</span>';
+    }
+
+    try {
+      const csrf = getCookie('csrftoken');
+      const response = await fetch(`/api/documents/${docId}/retry/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf,
+        },
+      });
+
+      const data = await response.json().catch(() => null);
+      if (response.ok && data && (data.success || data.queued)) {
+        if (typeof showToast === 'function') {
+          showToast('Document retry queued in background!', true);
+        }
+
+        // Update row status visually to Processing
+        updateRowStatusVisual(docId, 'PROCESSING');
+
+        if (btn) btn.style.display = 'none';
+
+        // Start polling for this document
+        startPollingDocument(docId, fileName);
+      } else {
+        const err = (data && (data.error || data.detail)) ? (data.error || data.detail) : 'Failed to queue retry.';
+        if (typeof showToast === 'function') {
+          showToast(err, false);
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Retry</span>';
+        }
+      }
+    } catch (err) {
+      console.error('Retry error:', err);
+      if (typeof showToast === 'function') {
+        showToast('Error queueing retry request', false);
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Retry</span>';
+      }
+    }
+  }
+
+  // ==========================================
+  // BACKGROUND POLLING FOR PROCESSING DOCUMENTS
+  // ==========================================
+  function initProcessingPollers() {
+    const processingRows = document.querySelectorAll('.doc-row[data-status="PROCESSING"]');
+    processingRows.forEach(row => {
+      const docId = row.getAttribute('data-id');
+      const docName = row.getAttribute('data-name') || 'Document';
+      if (docId) {
+        startPollingDocument(docId, docName);
+      }
+    });
+  }
+
+  function startPollingDocument(docId, docName) {
+    if (processingPollers.has(docId)) return;
+
+    let attempts = 0;
+    const maxAttempts = 40; // 40 * 4s = 160 seconds max
+
+    const pollerId = setInterval(async () => {
+      attempts++;
+      if (attempts > maxAttempts) {
+        stopPollingDocument(docId);
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/documents/${docId}/status/`);
+        if (!response.ok) return;
+
+        const data = await response.json();
+        const status = data.status;
+
+        if (status === 'COMPLETED') {
+          stopPollingDocument(docId);
+          updateRowStatusVisual(docId, 'COMPLETED');
+          if (typeof showToast === 'function') {
+            showToast(`Document "${docName}" processing complete!`, true);
+          }
+        } else if (status === 'FAILED') {
+          stopPollingDocument(docId);
+          updateRowStatusVisual(docId, 'FAILED', data.error || data.last_error);
+          if (typeof showToast === 'function') {
+            showToast(`Document "${docName}" processing failed.`, false);
+          }
+        }
+      } catch (err) {
+        console.warn(`Error polling document #${docId}:`, err);
+      }
+    }, 4000);
+
+    processingPollers.set(docId, pollerId);
+  }
+
+  function stopPollingDocument(docId) {
+    if (processingPollers.has(docId)) {
+      clearInterval(processingPollers.get(docId));
+      processingPollers.delete(docId);
+    }
+  }
+
+  function updateRowStatusVisual(docId, status, errorMsg) {
+    const row = document.getElementById(`docRow${docId}`);
+    if (row) {
+      row.setAttribute('data-status', status);
+    }
+
+    const cell = document.getElementById(`statusCell${docId}`);
+    if (!cell) return;
+
+    if (status === 'COMPLETED') {
+      cell.innerHTML = `
+        <span class="badge-status status-completed" title="Extraction completed successfully">
+          <span class="status-dot"></span>
+          <span>Completed</span>
+        </span>
+        <div class="status-subtext status-subtext-success">Extraction complete</div>
+      `;
+    } else if (status === 'PROCESSING') {
+      cell.innerHTML = `
+        <span class="badge-status status-processing" title="OCR and AI extraction in progress">
+          <span class="status-dot"></span>
+          <span>Processing...</span>
+        </span>
+        <div class="status-subtext status-subtext-info">OCR &amp; AI in progress</div>
+      `;
+    } else if (status === 'FAILED') {
+      cell.innerHTML = `
+        <span class="badge-status status-failed" title="Processing failed">
+          <span class="status-dot"></span>
+          <span>Processing Failed</span>
+        </span>
+        <div class="status-subtext status-subtext-danger" title="${escapeHtml(errorMsg || 'The document could not be processed.')}">The document could not be processed</div>
+      `;
+      // Re-enable retry button if available in row
+      const btn = document.getElementById(`btnRetryDoc${docId}`);
+      if (btn) {
+        btn.disabled = false;
+        btn.style.display = 'inline-flex';
+        btn.innerHTML = `
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Retry</span>
+        `;
+      }
+    } else {
+      cell.innerHTML = `
+        <span class="badge-status status-uploaded" title="Uploaded and waiting for processing">
+          <span class="status-dot"></span>
+          <span>Uploaded</span>
+        </span>
+        <div class="status-subtext status-subtext-muted">Waiting to process</div>
+      `;
+    }
+
+    applyTableFilters();
+  }
+
+  // Modals keyboard and overlay dismiss
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closePreviewModal();
+      closeDeleteModal();
+    }
+  });
+
+  const previewModalEl = document.getElementById('previewModal');
+  if (previewModalEl) {
+    previewModalEl.addEventListener('click', (e) => {
+      if (e.target.id === 'previewModal') closePreviewModal();
+    });
+  }
+
+  const deleteConfirmModalEl = document.getElementById('deleteConfirmModal');
+  if (deleteConfirmModalEl) {
+    deleteConfirmModalEl.addEventListener('click', (e) => {
+      if (e.target.id === 'deleteConfirmModal') closeDeleteModal();
+    });
+  }
+</script>
+{% endblock %}

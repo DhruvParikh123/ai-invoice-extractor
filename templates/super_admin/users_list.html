@@ -1,0 +1,825 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Platform Users | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- Hero Header -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Platform Users</span>
+          <span class="platform-brand-badge">{{ total_users }} Total Users</span>
+        </h1>
+        <p>
+          Global directory of all platform administrators and tenant users across organizations.
+        </p>
+      </div>
+      <div>
+        <button type="button" class="btn-platform-primary" onclick="openCreateUserModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          New User Account
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Counters -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px;">
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #3b82f6;">
+      <span class="platform-kpi-label">Total Users</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px;">{{ total_users }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #10b981;">
+      <span class="platform-kpi-label">Active Users</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #047857;">{{ active_users }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #6d28d9;">
+      <span class="platform-kpi-label">Super Administrators</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #6d28d9;">{{ super_admins_count }}</div>
+    </div>
+  </div>
+
+  <!-- Search & Filter Toolbar -->
+  <div class="platform-panel" style="padding: 16px 20px; margin-bottom: 20px;">
+    <form method="get" class="platform-toolbar" style="margin-bottom: 0;">
+      <div class="platform-filter-group">
+        <!-- Search Box -->
+        <div class="platform-search-box">
+          <svg class="platform-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" name="search" value="{{ search_query }}" placeholder="Search username, name, email...">
+        </div>
+
+        <!-- Company Filter -->
+        <select name="company" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Companies</option>
+          {% for comp in companies %}
+          <option value="{{ comp.id }}" {% if company_filter == comp.id|stringformat:'i' %}selected{% endif %}>{{ comp.name }}</option>
+          {% endfor %}
+        </select>
+
+        <!-- Role Filter -->
+        <select name="role" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Roles</option>
+          {% for role_code, role_label in roles %}
+          <option value="{{ role_code }}" {% if role_filter == role_code %}selected{% endif %}>{{ role_label }}</option>
+          {% endfor %}
+        </select>
+
+        <!-- Status Filter -->
+        <select name="status" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+          <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+        </select>
+
+        <button type="submit" class="btn-platform-secondary">Filter</button>
+        {% if search_query or role_filter or status_filter or company_filter %}
+        <a href="{% url 'super_admin:users' %}" class="btn-platform-secondary" style="color: #dc2626;">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Users Table Panel -->
+  <div class="platform-panel" style="padding: 0; overflow: hidden;">
+    <div class="table-responsive platform-table-wrap" style="overflow-x: auto;">
+      <table class="platform-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Email</th>
+            <th>Company</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Last Login</th>
+            <th>Registered</th>
+            <th style="text-align: right; padding-right: 20px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if users %}
+            {% for u in users %}
+            <tr>
+              <td>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <div style="width: 32px; height: 32px; border-radius: 50%; background: {% if u.is_super_admin %}linear-gradient(135deg, #6d28d9, #4f46e5){% else %}#e2e8f0{% endif %}; color: {% if u.is_super_admin %}#fff{% else %}#475569{% endif %}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem;">
+                    {{ u.username|first|upper }}
+                  </div>
+                  <div>
+                    <a href="{% url 'super_admin:user_detail' u.id %}" style="font-weight: 700; color: var(--text-primary); text-decoration: none;">
+                      {{ u.first_name|default:u.username }}
+                    </a>
+                    <div style="font-size: 0.74rem; color: var(--text-muted);">@{{ u.username }}</div>
+                  </div>
+                </div>
+              </td>
+              <td>{{ u.email|default:"—" }}</td>
+              <td>
+                {% if u.company %}
+                  <a href="{% url 'super_admin:company_detail' u.company.id %}" style="color: var(--accent-primary); text-decoration: none; font-weight: 500;">
+                    {{ u.company.name }}
+                  </a>
+                {% else %}
+                  <span style="color: #6d28d9; font-weight: 600;">Platform / Global</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge-role {% if u.is_super_admin %}badge-role-superadmin{% elif u.role == 'ADMIN' %}badge-role-admin{% elif u.role == 'FINANCE_MANAGER' %}badge-role-finance{% elif u.role == 'ACCOUNTANT' %}badge-role-accountant{% elif u.role == 'AUDITOR' %}badge-role-auditor{% else %}badge-role-viewer{% endif %}">
+                  {% if u.is_super_admin %}Super Admin{% else %}{{ u.get_role_display }}{% endif %}
+                </span>
+              </td>
+              <td>
+                {% if u.is_active %}
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 3px 9px; border-radius: 999px;">Active</span>
+                {% else %}
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 3px 9px; border-radius: 999px;">Inactive</span>
+                {% endif %}
+              </td>
+              <td style="font-size: 0.78rem; color: var(--text-muted);">
+                {{ u.last_login|date:"M d, Y"|default:"Never" }}
+              </td>
+              <td style="font-size: 0.78rem; color: var(--text-muted);">
+                {{ u.date_joined|date:"M d, Y" }}
+              </td>
+              <td style="text-align: right; padding-right: 20px;">
+                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                  <a href="{% url 'super_admin:user_detail' u.id %}" class="table-action-btn" title="View User Activity">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                      <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                  </a>
+                  <button type="button" class="table-action-btn" onclick="openEditUserModal({{ u.id }}, '{{ u.username|escapejs }}', '{{ u.first_name|default:''|escapejs }}', '{{ u.last_name|default:''|escapejs }}', '{{ u.email|default:''|escapejs }}', '{{ u.phone|default:''|escapejs }}', '{{ u.role }}', '{{ u.company_id|default:'' }}')" title="Edit User">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
+                  </button>
+                  {% if u.id == request.user.id %}
+                  <span class="table-action-btn" style="opacity: 0.35; cursor: not-allowed; background: #f1f5f9; color: #94a3b8;" title="You cannot deactivate your own Super Admin account">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                  </span>
+                  {% else %}
+                  <button type="button" class="table-action-btn {% if u.is_active %}btn-danger-action{% else %}btn-success-action{% endif %}" onclick="openToggleUserStatusModal({{ u.id }}, '{{ u.username|escapejs }}', '{{ u.get_full_name|default:u.username|escapejs }}', '{{ u.get_role_display|escapejs }}', '{{ u.company.name|default:"Platform / Global"|escapejs }}', {{ u.is_active|yesno:'true,false' }})" title="{% if u.is_active %}Deactivate Account{% else %}Activate Account{% endif %}">
+                    {% if u.is_active %}
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                      </svg>
+                    {% else %}
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    {% endif %}
+                  </button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="8" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">No users found</div>
+                <div style="font-size: 0.85rem;">Try modifying your search or filters.</div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% include 'super_admin/includes/pagination_bar.html' with page_obj=page_obj item_label='users' %}
+  </div>
+</div>
+
+<!-- Floating Platform Toast Notification -->
+<div id="usersToast" style="display: none; position: fixed; top: 24px; right: 24px; z-index: 100050; min-width: 320px; max-width: 480px; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.25), 0 8px 10px -6px rgba(15, 23, 42, 0.1); border-radius: 12px; padding: 14px 18px; font-size: 0.88rem; font-weight: 600; align-items: center; justify-content: space-between; gap: 12px; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);"></div>
+
+<!-- CREATE USER MODAL -->
+<div id="createUserModal" class="platform-modal-backdrop" style="display: none;" onclick="handleModalBackdropClick(event, 'createUserModal')">
+  <div class="platform-modal-dialog" onclick="event.stopPropagation()">
+    <div class="platform-modal-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); color: #6366f1; display: flex; align-items: center; justify-content: center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </div>
+        <h3 class="platform-modal-title" style="margin: 0;">Create User Account</h3>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeCreateUserModal()">&times;</button>
+    </div>
+    <form id="createUserForm" onsubmit="handleCreateUser(event)">
+      <div class="platform-modal-body">
+        <div id="createUserErrorAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;"></div>
+
+        <div class="platform-form-grid">
+          <div class="platform-form-group">
+            <label>Username *</label>
+            <input type="text" id="newUsername" class="platform-form-input" required placeholder="e.g. john_doe">
+          </div>
+          <div class="platform-form-group">
+            <label>Password *</label>
+            <input type="password" id="newPassword" class="platform-form-input" required placeholder="Minimum 6 characters">
+          </div>
+          <div class="platform-form-group">
+            <label>First Name</label>
+            <input type="text" id="newFirstName" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Last Name</label>
+            <input type="text" id="newLastName" class="platform-form-input">
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Email Address</label>
+            <input type="email" id="newEmail" class="platform-form-input" placeholder="john@example.com">
+          </div>
+          <div class="platform-form-group">
+            <label>Assign Company</label>
+            <select id="newCompany" class="platform-form-input">
+              <option value="">No Company (Platform User)</option>
+              {% for comp in companies %}
+              <option value="{{ comp.id }}">{{ comp.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="platform-form-group">
+            <label>User Role *</label>
+            <select id="newRole" class="platform-form-input">
+              {% for r_code, r_label in roles %}
+              <option value="{{ r_code }}" {% if r_code == 'ACCOUNTANT' %}selected{% endif %}>{{ r_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeCreateUserModal()">Cancel</button>
+        <button type="submit" id="btnSubmitCreateUser" class="btn-platform-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+          Create User
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- EDIT USER MODAL -->
+<div id="editUserModal" class="platform-modal-backdrop" style="display: none;" onclick="handleModalBackdropClick(event, 'editUserModal')">
+  <div class="platform-modal-dialog" onclick="event.stopPropagation()">
+    <div class="platform-modal-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 34px; height: 34px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); color: #6366f1; display: flex; align-items: center; justify-content: center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </div>
+        <h3 class="platform-modal-title" style="margin: 0;">Edit User Account</h3>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeEditUserModal()">&times;</button>
+    </div>
+    <form id="editUserForm" onsubmit="handleEditUser(event)">
+      <input type="hidden" id="editUserId">
+      <div class="platform-modal-body">
+        <div id="editUserErrorAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;"></div>
+
+        <div class="platform-form-grid">
+          <div class="platform-form-group">
+            <label>First Name</label>
+            <input type="text" id="editFirstName" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Last Name</label>
+            <input type="text" id="editLastName" class="platform-form-input">
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Email Address</label>
+            <input type="email" id="editEmail" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Assign Company</label>
+            <select id="editCompany" class="platform-form-input">
+              <option value="">No Company (Platform User)</option>
+              {% for comp in companies %}
+              <option value="{{ comp.id }}">{{ comp.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="platform-form-group">
+            <label>User Role *</label>
+            <select id="editRole" class="platform-form-input">
+              {% for r_code, r_label in roles %}
+              <option value="{{ r_code }}">{{ r_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Set New Password (optional)</label>
+            <input type="password" id="editPassword" class="platform-form-input" placeholder="Leave blank to keep existing password">
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeEditUserModal()">Cancel</button>
+        <button type="submit" id="btnSubmitEditUser" class="btn-platform-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TOGGLE USER STATUS CONFIRMATION MODAL -->
+<div id="toggleUserStatusModal" class="platform-modal-backdrop" style="display: none;" onclick="handleModalBackdropClick(event, 'toggleUserStatusModal')">
+  <div class="platform-modal-dialog" style="max-width: 490px;" onclick="event.stopPropagation()">
+    <div class="platform-modal-header" style="padding: 18px 24px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <div id="toggleStatusIconContainer" style="width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <!-- SVG icon dynamically populated -->
+        </div>
+        <div>
+          <h3 class="platform-modal-title" id="toggleStatusModalTitle" style="font-size: 1.15rem; margin: 0;">Confirm Account Status</h3>
+          <div id="toggleStatusModalSubtitle" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">User Access & Security</div>
+        </div>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeToggleUserStatusModal()">&times;</button>
+    </div>
+
+    <div class="platform-modal-body" style="padding: 22px 24px;">
+      <!-- Inline error banner if toggle API fails -->
+      <div id="toggleStatusErrorBanner" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.84rem; margin-bottom: 16px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;"></div>
+
+      <!-- User Details Preview Card -->
+      <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div id="toggleStatusAvatar" style="width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.15rem; color: #fff; background: #64748b; flex-shrink: 0;">
+            U
+          </div>
+          <div style="flex: 1; min-width: 0;">
+            <div id="toggleStatusFullName" style="font-weight: 700; font-size: 1rem; color: var(--text-primary); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+              User Full Name
+            </div>
+            <div id="toggleStatusUsername" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 1px;">
+              @username
+            </div>
+          </div>
+          <div id="toggleStatusCurrentBadge" style="font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;">
+            Active
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 0.82rem;">
+          <div>
+            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.03em;">Role</div>
+            <div id="toggleStatusRole" style="font-weight: 600; color: var(--text-primary); margin-top: 2px;">Accountant</div>
+          </div>
+          <div>
+            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.03em;">Organization</div>
+            <div id="toggleStatusCompany" style="font-weight: 600; color: var(--text-primary); margin-top: 2px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">Acme Corp</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Descriptive Text -->
+      <p id="toggleStatusMessage" style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.55; margin-bottom: 16px;">
+        Are you sure you want to change the status of this user?
+      </p>
+
+      <!-- Safe Preservation Callout -->
+      <div style="font-size: 0.8rem; color: #64748b; background: rgba(241, 245, 249, 0.7); border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; display: flex; align-items: flex-start; gap: 10px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0; margin-top: 2px; color: #6366f1;">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        <span>Historical data preserved: Past invoices, document reviews, and audit log entries will remain securely archived and linked.</span>
+      </div>
+    </div>
+
+    <div class="platform-modal-footer" style="padding: 16px 24px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeToggleUserStatusModal()">Cancel</button>
+      <button type="button" id="btnConfirmToggleStatus" class="btn-platform-primary" onclick="executeToggleUserStatus()" style="min-width: 140px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+        Confirm
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let pendingToggleUser = null;
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function showToast(message, type = 'success') {
+  const toast = document.getElementById('usersToast');
+  if (!toast) return;
+
+  const isErr = type === 'error';
+  toast.style.display = 'flex';
+  toast.style.background = isErr ? '#fef2f2' : '#ecfdf5';
+  toast.style.color = isErr ? '#991b1b' : '#065f46';
+  toast.style.border = isErr ? '1px solid #fecaca' : '1px solid #a7f3d0';
+
+  const iconSvg = isErr
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+
+  toast.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+      ${iconSvg}
+      <span style="font-size: 0.88rem; line-height: 1.4;">${escapeHtml(message)}</span>
+    </div>
+    <button type="button" onclick="document.getElementById('usersToast').style.display='none'" style="background: none; border: none; cursor: pointer; color: inherit; font-size: 1.2rem; font-weight: 700; line-height: 1; margin-left: 8px;">&times;</button>
+  `;
+
+  clearTimeout(window.__usersToastTimer);
+  window.__usersToastTimer = setTimeout(() => {
+    if (toast) toast.style.display = 'none';
+  }, 4500);
+}
+
+function handleModalBackdropClick(event, modalId) {
+  if (event.target === document.getElementById(modalId)) {
+    if (modalId === 'createUserModal') closeCreateUserModal();
+    if (modalId === 'editUserModal') closeEditUserModal();
+    if (modalId === 'toggleUserStatusModal') closeToggleUserStatusModal();
+  }
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeCreateUserModal();
+    closeEditUserModal();
+    closeToggleUserStatusModal();
+  }
+});
+
+function openCreateUserModal() {
+  const errBox = document.getElementById('createUserErrorAlert');
+  if (errBox) errBox.style.display = 'none';
+  const form = document.getElementById('createUserForm');
+  if (form) form.reset();
+  document.getElementById('createUserModal').style.display = 'flex';
+  setTimeout(() => {
+    const usernameInput = document.getElementById('newUsername');
+    if (usernameInput) usernameInput.focus();
+  }, 50);
+}
+
+function closeCreateUserModal() {
+  document.getElementById('createUserModal').style.display = 'none';
+}
+
+function openEditUserModal(id, username, firstName, lastName, email, phone, role, companyId) {
+  const errBox = document.getElementById('editUserErrorAlert');
+  if (errBox) errBox.style.display = 'none';
+  document.getElementById('editUserId').value = id;
+  document.getElementById('editFirstName').value = firstName || '';
+  document.getElementById('editLastName').value = lastName || '';
+  document.getElementById('editEmail').value = email || '';
+  document.getElementById('editRole').value = role || 'ACCOUNTANT';
+  document.getElementById('editCompany').value = companyId || '';
+  document.getElementById('editPassword').value = '';
+  document.getElementById('editUserModal').style.display = 'flex';
+}
+
+function closeEditUserModal() {
+  document.getElementById('editUserModal').style.display = 'none';
+}
+
+function openToggleUserStatusModal(id, username, fullName, roleDisplay, companyName, isActive) {
+  pendingToggleUser = { id, username, fullName, roleDisplay, companyName, isActive };
+
+  const modal = document.getElementById('toggleUserStatusModal');
+  const errBanner = document.getElementById('toggleStatusErrorBanner');
+  if (errBanner) errBanner.style.display = 'none';
+
+  const iconContainer = document.getElementById('toggleStatusIconContainer');
+  const titleEl = document.getElementById('toggleStatusModalTitle');
+  const subTitleEl = document.getElementById('toggleStatusModalSubtitle');
+  const avatarEl = document.getElementById('toggleStatusAvatar');
+  const fullNameEl = document.getElementById('toggleStatusFullName');
+  const usernameEl = document.getElementById('toggleStatusUsername');
+  const currentBadgeEl = document.getElementById('toggleStatusCurrentBadge');
+  const roleEl = document.getElementById('toggleStatusRole');
+  const companyEl = document.getElementById('toggleStatusCompany');
+  const messageEl = document.getElementById('toggleStatusMessage');
+  const confirmBtn = document.getElementById('btnConfirmToggleStatus');
+
+  fullNameEl.textContent = fullName || username;
+  usernameEl.textContent = `@${username}`;
+  avatarEl.textContent = (fullName || username).trim().charAt(0).toUpperCase();
+  roleEl.textContent = roleDisplay || 'User';
+  companyEl.textContent = companyName || 'Platform / Global';
+
+  if (isActive) {
+    // Currently Active -> Want to Deactivate
+    titleEl.textContent = 'Deactivate User Account';
+    subTitleEl.textContent = 'Revoke Platform Sign-in Access';
+
+    iconContainer.style.background = 'rgba(239, 68, 68, 0.12)';
+    iconContainer.style.color = '#ef4444';
+    iconContainer.innerHTML = `
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+      </svg>
+    `;
+
+    avatarEl.style.background = 'linear-gradient(135deg, #64748b, #475569)';
+    currentBadgeEl.textContent = 'Currently Active';
+    currentBadgeEl.style.background = '#d1fae5';
+    currentBadgeEl.style.color = '#047857';
+
+    messageEl.innerHTML = `Are you sure you want to deactivate <strong style="color: var(--text-primary);">${escapeHtml(fullName || username)}</strong> (<span style="color: #6366f1;">@${escapeHtml(username)}</span>)? They will immediately be logged out and unable to access the system until re-activated.`;
+
+    confirmBtn.textContent = 'Deactivate Account';
+    confirmBtn.style.background = '#dc2626';
+    confirmBtn.style.borderColor = '#b91c1c';
+    confirmBtn.style.color = '#ffffff';
+  } else {
+    // Currently Inactive -> Want to Activate
+    titleEl.textContent = 'Re-activate User Account';
+    subTitleEl.textContent = 'Restore Platform Sign-in Access';
+
+    iconContainer.style.background = 'rgba(16, 185, 129, 0.12)';
+    iconContainer.style.color = '#10b981';
+    iconContainer.innerHTML = `
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    `;
+
+    avatarEl.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+    currentBadgeEl.textContent = 'Currently Inactive';
+    currentBadgeEl.style.background = '#f1f5f9';
+    currentBadgeEl.style.color = '#64748b';
+
+    messageEl.innerHTML = `Are you sure you want to re-activate <strong style="color: var(--text-primary);">${escapeHtml(fullName || username)}</strong> (<span style="color: #6366f1;">@${escapeHtml(username)}</span>)? They will regain sign-in privileges and normal workspace access immediately.`;
+
+    confirmBtn.textContent = 'Activate Account';
+    confirmBtn.style.background = '#059669';
+    confirmBtn.style.borderColor = '#047857';
+    confirmBtn.style.color = '#ffffff';
+  }
+
+  confirmBtn.disabled = false;
+  modal.style.display = 'flex';
+}
+
+function closeToggleUserStatusModal() {
+  const modal = document.getElementById('toggleUserStatusModal');
+  if (modal) modal.style.display = 'none';
+  pendingToggleUser = null;
+}
+
+// Fallback compatibility wrapper
+function confirmToggleUserStatus(id, username, isActive) {
+  openToggleUserStatusModal(id, username, username, 'User', '', isActive);
+}
+
+async function executeToggleUserStatus() {
+  if (!pendingToggleUser) return;
+  const { id, username, isActive } = pendingToggleUser;
+
+  const confirmBtn = document.getElementById('btnConfirmToggleStatus');
+  const errBanner = document.getElementById('toggleStatusErrorBanner');
+  if (errBanner) errBanner.style.display = 'none';
+
+  confirmBtn.disabled = true;
+  confirmBtn.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 0.8s linear infinite; display: inline-block;">
+      <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+      <path d="M12 2a10 10 0 0 1 10 10"></path>
+    </svg>
+    Updating...
+  `;
+
+  try {
+    const res = await fetch(`/super-admin/api/users/${id}/toggle-status/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      }
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeToggleUserStatusModal();
+      showToast(data.message || `User "@${username}" status updated successfully.`, 'success');
+      setTimeout(() => {
+        window.location.reload();
+      }, 550);
+    } else {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = isActive ? 'Deactivate Account' : 'Activate Account';
+      if (errBanner) {
+        errBanner.textContent = data.error || 'Failed to update user status.';
+        errBanner.style.display = 'block';
+      } else {
+        showToast(data.error || 'Failed to update user status.', 'error');
+      }
+    }
+  } catch (err) {
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = isActive ? 'Deactivate Account' : 'Activate Account';
+    if (errBanner) {
+      errBanner.textContent = 'A network error occurred. Please try again.';
+      errBanner.style.display = 'block';
+    } else {
+      showToast('A network error occurred. Please try again.', 'error');
+    }
+  }
+}
+
+async function handleCreateUser(e) {
+  e.preventDefault();
+  const errAlert = document.getElementById('createUserErrorAlert');
+  if (errAlert) errAlert.style.display = 'none';
+
+  const submitBtn = document.getElementById('btnSubmitCreateUser');
+  const originalText = submitBtn ? submitBtn.textContent : 'Create User';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 0.8s linear infinite;">
+        <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+        <path d="M12 2a10 10 0 0 1 10 10"></path>
+      </svg>
+      Creating...
+    `;
+  }
+
+  const payload = {
+    username: document.getElementById('newUsername').value,
+    password: document.getElementById('newPassword').value,
+    first_name: document.getElementById('newFirstName').value,
+    last_name: document.getElementById('newLastName').value,
+    email: document.getElementById('newEmail').value,
+    company: document.getElementById('newCompany').value || null,
+    role: document.getElementById('newRole').value,
+  };
+
+  try {
+    const res = await fetch('/super-admin/api/users/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeCreateUserModal();
+      showToast(`User account "@${payload.username}" created successfully.`, 'success');
+      setTimeout(() => {
+        window.location.reload();
+      }, 550);
+    } else {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+      if (errAlert) {
+        errAlert.textContent = data.error || 'Failed to create user account.';
+        errAlert.style.display = 'block';
+      } else {
+        showToast(data.error || 'Failed to create user account.', 'error');
+      }
+    }
+  } catch (err) {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+    if (errAlert) {
+      errAlert.textContent = 'An unexpected error occurred. Please try again.';
+      errAlert.style.display = 'block';
+    } else {
+      showToast('An unexpected network error occurred.', 'error');
+    }
+  }
+}
+
+async function handleEditUser(e) {
+  e.preventDefault();
+  const errAlert = document.getElementById('editUserErrorAlert');
+  if (errAlert) errAlert.style.display = 'none';
+
+  const submitBtn = document.getElementById('btnSubmitEditUser');
+  const originalText = submitBtn ? submitBtn.textContent : 'Save Changes';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 0.8s linear infinite;">
+        <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+        <path d="M12 2a10 10 0 0 1 10 10"></path>
+      </svg>
+      Saving...
+    `;
+  }
+
+  const id = document.getElementById('editUserId').value;
+  const payload = {
+    first_name: document.getElementById('editFirstName').value,
+    last_name: document.getElementById('editLastName').value,
+    email: document.getElementById('editEmail').value,
+    company: document.getElementById('editCompany').value || null,
+    role: document.getElementById('editRole').value,
+  };
+  const pw = document.getElementById('editPassword').value;
+  if (pw.trim()) {
+    payload.password = pw.trim();
+  }
+
+  try {
+    const res = await fetch(`/super-admin/api/users/${id}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      closeEditUserModal();
+      showToast('User account updated successfully.', 'success');
+      setTimeout(() => {
+        window.location.reload();
+      }, 550);
+    } else {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+      if (errAlert) {
+        errAlert.textContent = data.error || 'Failed to update user account.';
+        errAlert.style.display = 'block';
+      } else {
+        showToast(data.error || 'Failed to update user account.', 'error');
+      }
+    }
+  } catch (err) {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+    if (errAlert) {
+      errAlert.textContent = 'An unexpected error occurred. Please try again.';
+      errAlert.style.display = 'block';
+    } else {
+      showToast('An unexpected network error occurred.', 'error');
+    }
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+<style>
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+</style>
+{% endblock %}

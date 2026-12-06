@@ -1,0 +1,675 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Super Admin Profile | Platform Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<form id="globalCsrfForm" style="display:none;" aria-hidden="true">{% csrf_token %}</form>
+
+<div class="dashboard-wrapper">
+
+  <!-- 1. HERO HEADER -->
+  <div class="super-admin-hero">
+    <h1>
+      <span>Super Admin Profile</span>
+      <span class="platform-brand-badge"><span class="platform-pill-pulse"></span> Super Admin Portal</span>
+    </h1>
+    <p>
+      Manage your platform super administrator credentials, personal profile details, account security, and review global platform permissions.
+    </p>
+  </div>
+
+  <!-- Global Feedback Toast / Alert -->
+  {% include 'includes/messages.html' %}
+  <div id="profileAlertBanner" style="display: none; margin-bottom: 20px;"></div>
+
+  <!-- 2. PROFILE HERO HEADER CARD -->
+  <div class="profile-header-card" style="border: 1px solid var(--border-subtle, #e2e8f0); background: #ffffff; border-radius: var(--radius-md, 14px); padding: 24px 28px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03); margin-bottom: 24px;">
+    <div class="profile-hero-left" style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap;">
+      <div class="profile-avatar-wrapper" style="position: relative;">
+        <div class="profile-avatar-circle" id="profileHeroAvatar" style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%); color: #ffffff; font-size: 1.8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 4px 12px rgba(109, 40, 217, 0.25);">
+          {% if user.avatar %}
+            <img src="{{ user.avatar.url }}" alt="{{ user.username }}" id="profileHeroAvatarImg" style="width: 100%; height: 100%; object-fit: cover;">
+          {% else %}
+            <span id="profileHeroInitials">{{ user.first_name|default:user.username|slice:":2"|upper }}</span>
+          {% endif %}
+        </div>
+        <div class="profile-avatar-actions" style="display: flex; gap: 6px; margin-top: 10px; justify-content: center;">
+          <label class="btn-avatar-upload-trigger" title="Upload new avatar image" style="background: #ffffff; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 6px; padding: 4px 10px; font-size: 0.74rem; font-weight: 600; color: #4f46e5; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: all 0.15s ease;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <span>Upload</span>
+            <input type="file" id="avatarFileInput" accept="image/png, image/jpeg, image/webp, image/svg+xml" style="display: none;" onchange="onAvatarFileSelected(event)">
+          </label>
+          <button type="button" class="btn-avatar-remove" id="btnRemoveAvatar" onclick="openRemoveAvatarModal()" style="{% if not user.avatar %}display: none;{% endif %} background: #ffffff; border: 1px solid #fee2e2; border-radius: 6px; padding: 4px 8px; font-size: 0.74rem; font-weight: 600; color: #dc2626; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Remove avatar">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            <span>Remove</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="profile-hero-info">
+        <h1 class="profile-hero-name" style="margin: 0 0 4px; font-size: 1.5rem; font-weight: 700; color: var(--text-primary, #0f172a);">
+          <span id="heroFullName">{{ user.get_full_name|default:user.username }}</span>
+        </h1>
+        <div class="profile-hero-email" id="heroEmail" style="font-size: 0.9rem; color: var(--text-secondary, #475569); margin-bottom: 10px;">{{ user.email|default:"No email set" }}</div>
+        <div class="profile-hero-badges" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <!-- Super Admin Badge -->
+          <span class="platform-brand-badge" style="background: rgba(124, 58, 237, 0.12); color: #7c3aed; border-color: rgba(124, 58, 237, 0.25);">
+            <span class="platform-pill-pulse"></span> Super Admin
+          </span>
+
+          <!-- Platform Owner Badge -->
+          <span style="font-size: 0.72rem; font-weight: 700; color: #4338ca; background: #e0e7ff; padding: 3px 10px; border-radius: 999px;">
+            Platform Owner
+          </span>
+
+          <!-- Full Access Badge -->
+          <span style="font-size: 0.72rem; font-weight: 700; color: #065f46; background: #d1fae5; padding: 3px 10px; border-radius: 999px;">
+            Full System Control
+          </span>
+
+          <!-- Username Tag -->
+          <span style="font-size: 0.8rem; color: var(--text-muted, #64748b); font-weight: 600; font-family: monospace;">
+            @{{ user.username }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px; margin-top: 16px;">
+      <button type="button" class="btn-profile-primary" onclick="scrollToPersonalInfo()" style="background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(109, 40, 217, 0.25);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        <span>Edit Personal Details</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. TWO-COLUMN WORKSPACE GRID -->
+  <div class="profile-grid-layout" style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px;">
+
+    <!-- LEFT COLUMN: PERSONAL DETAILS & PLATFORM PRIVILEGES -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+
+      <!-- A. PERSONAL INFORMATION CARD -->
+      <div class="platform-panel" id="personalInfoSection" style="margin-bottom: 0;">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            Personal Information
+          </div>
+          <span class="platform-panel-badge">Profile Settings</span>
+        </div>
+
+        <form id="personalInfoForm" onsubmit="handlePersonalInfoSubmit(event)" style="display: flex; flex-direction: column; gap: 16px;">
+          <div id="personalInfoAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.825rem;"></div>
+
+          <!-- Username (Immutable) -->
+          <div style="background: #f8fafc; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted, #64748b); letter-spacing: 0.04em;">Username (Immutable)</span>
+              <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary, #0f172a); margin-top: 2px;">@{{ user.username }}</div>
+            </div>
+            <span style="font-size: 0.72rem; color: #6d28d9; background: rgba(124, 58, 237, 0.08); padding: 4px 10px; border-radius: 6px; font-weight: 600; border: 1px solid rgba(124, 58, 237, 0.15);">Superuser Identity</span>
+          </div>
+
+          <!-- Names -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <div class="platform-form-group">
+              <label for="profileFirstName">First Name</label>
+              <input type="text" id="profileFirstName" class="platform-form-input" value="{{ user.first_name }}" placeholder="Your first name">
+            </div>
+            <div class="platform-form-group">
+              <label for="profileLastName">Last Name</label>
+              <input type="text" id="profileLastName" class="platform-form-input" value="{{ user.last_name }}" placeholder="Your last name">
+            </div>
+          </div>
+
+          <!-- Email and Phone -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+            <div class="platform-form-group">
+              <label for="profileEmail">Email Address <span style="color: #ef4444;">*</span></label>
+              <input type="email" id="profileEmail" class="platform-form-input" required value="{{ user.email }}" placeholder="admin@example.com">
+            </div>
+            <div class="platform-form-group">
+              <label for="profilePhone">Phone Number</label>
+              <input type="tel" id="profilePhone" class="platform-form-input" value="{{ user.phone }}" placeholder="+1 (555) 000-0000">
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border-subtle, #e2e8f0);">
+            <button type="submit" class="btn-profile-primary" id="btnSavePersonalInfo" style="background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 9px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- B. PLATFORM PRIVILEGES & GOVERNANCE -->
+      <div class="platform-panel" style="margin-bottom: 0;">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #7c3aed;">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            Super Administrator Governance
+          </div>
+          <span class="platform-panel-badge" style="background: rgba(16, 185, 129, 0.1); color: #059669;">Unrestricted</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px;">
+            <span style="color: #7c3aed; margin-top: 2px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="9" y1="22" x2="9" y2="22.01"></line><line x1="15" y1="22" x2="15" y2="22.01"></line></svg>
+            </span>
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary, #0f172a);">Global Multi-Tenant Control</div>
+              <div style="font-size: 0.74rem; color: var(--text-muted, #64748b);">Create, configure, suspend, or impersonate company workspaces across the entire platform.</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px;">
+            <span style="color: #059669; margin-top: 2px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+            </span>
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary, #0f172a);">Document Pipelines &amp; AI Telemetry</div>
+              <div style="font-size: 0.74rem; color: var(--text-muted, #64748b);">Direct access to OCR extraction pipelines, Gemini models, Celery job queues, and retries.</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px;">
+            <span style="color: #3b82f6; margin-top: 2px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+            </span>
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary, #0f172a);">Subscription Packages &amp; Billing Limits</div>
+              <div style="font-size: 0.74rem; color: var(--text-muted, #64748b);">Manage tier packages, limits for AI invoices, storage thresholds, and subscription renewals.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: ACCOUNT INFO & SECURITY -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+
+      <!-- C. ACCOUNT INFORMATION (READ-ONLY) -->
+      <div class="platform-panel" style="margin-bottom: 0;">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Account Credentials
+          </div>
+          <span class="platform-panel-badge">Platform Level</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); font-size: 0.84rem;">
+            <span style="color: var(--text-muted, #64748b); font-weight: 500;">Assigned Role</span>
+            <span style="font-weight: 700; color: #7c3aed; background: rgba(124, 58, 237, 0.1); padding: 2px 8px; border-radius: 6px;">Super Admin (Platform Owner)</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); font-size: 0.84rem;">
+            <span style="color: var(--text-muted, #64748b); font-weight: 500;">Platform Scope</span>
+            <span style="font-weight: 600; color: var(--text-primary, #0f172a);">Global SaaS / Multi-Tenant</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); font-size: 0.84rem;">
+            <span style="color: var(--text-muted, #64748b); font-weight: 500;">Account Created</span>
+            <span style="font-weight: 600; color: var(--text-primary, #0f172a);">{{ user.date_joined|date:"M d, Y" }}</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); font-size: 0.84rem;">
+            <span style="color: var(--text-muted, #64748b); font-weight: 500;">Last Session Login</span>
+            <span style="font-weight: 600; color: var(--text-primary, #0f172a);">{{ user.last_login|date:"M d, Y, h:i A"|default:"Active now" }}</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem;">
+            <span style="color: var(--text-muted, #64748b); font-weight: 500;">Account Status</span>
+            <span style="font-weight: 700; color: #059669; background: #d1fae5; padding: 2px 8px; border-radius: 999px;">Active (Superuser)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- D. SECURITY & CHANGE PASSWORD -->
+      <div class="platform-panel" style="margin-bottom: 0;">
+        <div class="platform-panel-header">
+          <div class="platform-panel-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #dc2626;">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            Security &amp; Password
+          </div>
+          <span class="platform-panel-badge" style="background: rgba(239, 68, 68, 0.1); color: #dc2626;">Credentials</span>
+        </div>
+
+        <form id="changePasswordForm" onsubmit="handleChangePasswordSubmit(event)" style="display: flex; flex-direction: column; gap: 14px;">
+          <div id="changePasswordAlert" style="display: none; padding: 10px 14px; border-radius: 8px; font-size: 0.825rem;"></div>
+
+          <div class="platform-form-group">
+            <label for="currentPasswordInput">Current Password <span style="color: #ef4444;">*</span></label>
+            <input type="password" id="currentPasswordInput" class="platform-form-input" required placeholder="Enter current password">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="platform-form-group">
+              <label for="newPasswordInput">New Password <span style="color: #ef4444;">*</span></label>
+              <input type="password" id="newPasswordInput" class="platform-form-input" required minlength="6" placeholder="At least 6 chars">
+            </div>
+            <div class="platform-form-group">
+              <label for="confirmPasswordInput">Confirm New <span style="color: #ef4444;">*</span></label>
+              <input type="password" id="confirmPasswordInput" class="platform-form-input" required minlength="6" placeholder="Repeat new password">
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border-subtle, #e2e8f0); flex-wrap: wrap;">
+            <div style="font-size: 0.74rem; color: var(--text-muted, #64748b);">
+              🔐 Active session remains authenticated.
+            </div>
+            <button type="submit" class="btn-profile-primary" id="btnSubmitChangePassword" style="background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%); color: #ffffff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              <span>Change Password</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Session Sign Out Option -->
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle, #e2e8f0); display: flex; justify-content: space-between; align-items: center; font-size: 0.825rem;">
+          <span style="color: var(--text-muted, #64748b);">Signed in as Platform Super Administrator</span>
+          {% if request.is_impersonating or request.session.is_impersonating %}
+          <a href="{% url 'super_admin:impersonate_exit' %}" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(99, 102, 241, 0.3); color: #6366f1; text-decoration: none; font-size: 0.8rem; font-weight: 600; background: rgba(99, 102, 241, 0.08);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+            <span>Stop Impersonation</span>
+          </a>
+          {% else %}
+          <a href="{% url 'logout' %}" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; border: 1px solid #fee2e2; color: #dc2626; text-decoration: none; font-size: 0.8rem; font-weight: 600; background: #fff5f5;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span>Sign Out</span>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- REMOVE AVATAR CONFIRMATION MODAL -->
+<div class="platform-modal-backdrop" id="removeAvatarModalBackdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px); z-index: 1000; align-items: center; justify-content: center;" onclick="handleRemoveAvatarModalBackdropClick(event)">
+  <div class="platform-modal-dialog" style="max-width: 440px; background: #ffffff; border-radius: 14px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15); overflow: hidden; width: 90%;" onclick="event.stopPropagation()">
+    <div class="platform-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--border-subtle, #e2e8f0);">
+      <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #dc2626; display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        <span>Remove Avatar Photo</span>
+      </h3>
+      <button type="button" onclick="closeRemoveAvatarModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <div class="platform-modal-body" style="padding: 24px 20px; text-align: center;">
+      <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5;">
+        Are you sure you want to delete your profile photo? Your profile will display your initials instead.
+      </p>
+      <div id="removeAvatarModalError" style="display: none; margin-top: 12px; padding: 10px; border-radius: 6px; font-size: 0.8rem; background: #fee2e2; color: #991b1b;"></div>
+    </div>
+
+    <div class="platform-modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; background: #f8fafc; border-top: 1px solid var(--border-subtle, #e2e8f0);">
+      <button type="button" onclick="closeRemoveAvatarModal()" style="background: #ffffff; border: 1px solid var(--border-subtle, #e2e8f0); border-radius: 8px; padding: 8px 16px; font-size: 0.84rem; font-weight: 600; cursor: pointer;">
+        Cancel
+      </button>
+      <button type="button" id="btnConfirmRemoveAvatar" onclick="executeRemoveAvatar()" style="background: #dc2626; color: #ffffff; border: none; border-radius: 8px; padding: 8px 16px; font-size: 0.84rem; font-weight: 600; cursor: pointer;">
+        Remove Avatar
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function getCsrfToken() {
+    const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (input && input.value) return input.value;
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (match) return decodeURIComponent(match[1]);
+    const cookies = document.cookie.split(";");
+    for (let c of cookies) {
+      c = c.trim();
+      if (c.startsWith("csrftoken=")) {
+        return decodeURIComponent(c.substring("csrftoken=".length));
+      }
+    }
+    return "";
+  }
+
+  function escapeHtml(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function showProfileToast(message, type = "success") {
+    const banner = document.getElementById("profileAlertBanner");
+    if (!banner) return;
+    const isErr = type === "error";
+    banner.style.display = "flex";
+    banner.style.padding = "12px 18px";
+    banner.style.borderRadius = "8px";
+    banner.style.fontSize = "0.875rem";
+    banner.style.alignItems = "center";
+    banner.style.justifyContent = "space-between";
+    banner.style.gap = "12px";
+    banner.style.background = isErr ? "#fef2f2" : "#ecfdf5";
+    banner.style.color = isErr ? "#991b1b" : "#065f46";
+    banner.style.border = isErr ? "1px solid #fecaca" : "1px solid #a7f3d0";
+    banner.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span>${isErr ? "❌" : "✅"}</span>
+        <span>${escapeHtml(message)}</span>
+      </div>
+      <button type="button" onclick="this.parentElement.style.display='none'" style="background:none;border:none;cursor:pointer;color:inherit;font-weight:700;">&times;</button>
+    `;
+    setTimeout(() => {
+      if (banner) banner.style.display = "none";
+    }, 6000);
+  }
+
+  function showInlineAlert(containerId, message, type = "error") {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    const isErr = type === "error";
+    el.style.display = "block";
+    el.style.background = isErr ? "#fef2f2" : "#ecfdf5";
+    el.style.color = isErr ? "#991b1b" : "#065f46";
+    el.style.border = isErr ? "1px solid #fecaca" : "1px solid #a7f3d0";
+    el.textContent = message;
+  }
+
+  function scrollToPersonalInfo() {
+    const section = document.getElementById("personalInfoSection");
+    if (section) {
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      const firstInput = document.getElementById("profileFirstName");
+      if (firstInput) firstInput.focus();
+    }
+  }
+
+  // 1. Personal Information Submit
+  async function handlePersonalInfoSubmit(e) {
+    e.preventDefault();
+    const alertEl = document.getElementById("personalInfoAlert");
+    if (alertEl) alertEl.style.display = "none";
+
+    const firstName = document.getElementById("profileFirstName").value.trim();
+    const lastName = document.getElementById("profileLastName").value.trim();
+    const email = document.getElementById("profileEmail").value.trim();
+    const phone = document.getElementById("profilePhone").value.trim();
+
+    if (!email) {
+      showInlineAlert("personalInfoAlert", "Email address is required.");
+      return;
+    }
+
+    const btn = document.getElementById("btnSavePersonalInfo");
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span>Saving...</span>`;
+    }
+
+    try {
+      const response = await fetch("/api/profile/", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          first_name: firstName,
+          last_name: lastName,
+          email: email,
+          phone: phone
+        })
+      });
+
+      const resData = await response.json();
+      if (!response.ok) {
+        let msg = "Failed to update profile.";
+        if (resData.email) msg = Array.isArray(resData.email) ? resData.email[0] : resData.email;
+        else if (resData.error) msg = resData.error;
+        else if (resData.detail) msg = resData.detail;
+        showInlineAlert("personalInfoAlert", msg);
+        return;
+      }
+
+      const prof = resData.profile || {};
+      const fullName = prof.full_name || `${firstName} ${lastName}`.trim() || prof.username;
+      const heroName = document.getElementById("heroFullName");
+      const heroMail = document.getElementById("heroEmail");
+      if (heroName) heroName.textContent = fullName;
+      if (heroMail) heroMail.textContent = prof.email || email;
+
+      showProfileToast("Super Admin details updated successfully.");
+      showInlineAlert("personalInfoAlert", "Changes saved successfully.", "success");
+      setTimeout(() => {
+        if (alertEl) alertEl.style.display = "none";
+      }, 4000);
+    } catch (err) {
+      console.error("Error updating profile:", err);
+      showInlineAlert("personalInfoAlert", "A network error occurred while updating profile.");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Save Changes</span>
+        `;
+      }
+    }
+  }
+
+  // 2. Avatar Upload & Remove
+  async function onAvatarFileSelected(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      showProfileToast("Avatar image size exceeds the maximum allowed 5MB.", "error");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("avatar", file);
+
+    try {
+      const response = await fetch("/api/profile/avatar/", {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: formData
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        showProfileToast(data.error || "Failed to upload avatar.", "error");
+        return;
+      }
+
+      const avatarContainer = document.getElementById("profileHeroAvatar");
+      if (avatarContainer && data.avatar_url) {
+        avatarContainer.innerHTML = `<img src="${data.avatar_url}" alt="Avatar" id="profileHeroAvatarImg" style="width: 100%; height: 100%; object-fit: cover;">`;
+      }
+
+      const btnRemove = document.getElementById("btnRemoveAvatar");
+      if (btnRemove) btnRemove.style.display = "inline-flex";
+
+      showProfileToast("Super Admin avatar updated successfully.");
+    } catch (err) {
+      console.error("Error uploading avatar:", err);
+      showProfileToast("A network error occurred while uploading avatar.", "error");
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  function openRemoveAvatarModal() {
+    const modal = document.getElementById("removeAvatarModalBackdrop");
+    if (modal) modal.style.display = "flex";
+  }
+
+  function closeRemoveAvatarModal() {
+    const modal = document.getElementById("removeAvatarModalBackdrop");
+    if (modal) modal.style.display = "none";
+    const err = document.getElementById("removeAvatarModalError");
+    if (err) err.style.display = "none";
+  }
+
+  function handleRemoveAvatarModalBackdropClick(e) {
+    if (e.target.id === "removeAvatarModalBackdrop") {
+      closeRemoveAvatarModal();
+    }
+  }
+
+  async function executeRemoveAvatar() {
+    const btn = document.getElementById("btnConfirmRemoveAvatar");
+    const errEl = document.getElementById("removeAvatarModalError");
+    if (errEl) errEl.style.display = "none";
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Removing...";
+    }
+
+    try {
+      const response = await fetch("/api/profile/avatar/", {
+        method: "DELETE",
+        headers: {
+          "X-CSRFToken": getCsrfToken()
+        }
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        if (errEl) {
+          errEl.style.display = "block";
+          errEl.textContent = data.error || "Failed to remove avatar.";
+        }
+        return;
+      }
+
+      const avatarContainer = document.getElementById("profileHeroAvatar");
+      const initials = (data.initials || "SA").toUpperCase();
+      if (avatarContainer) {
+        avatarContainer.innerHTML = `<span id="profileHeroInitials">${initials}</span>`;
+      }
+
+      const btnRemove = document.getElementById("btnRemoveAvatar");
+      if (btnRemove) btnRemove.style.display = "none";
+
+      closeRemoveAvatarModal();
+      showProfileToast("Avatar removed successfully.");
+    } catch (err) {
+      console.error("Error removing avatar:", err);
+      if (errEl) {
+        errEl.style.display = "block";
+        errEl.textContent = "A network error occurred while removing avatar.";
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Remove Avatar";
+      }
+    }
+  }
+
+  // 3. Change Password
+  async function handleChangePasswordSubmit(e) {
+    e.preventDefault();
+    const alertEl = document.getElementById("changePasswordAlert");
+    if (alertEl) alertEl.style.display = "none";
+
+    const currentPassword = document.getElementById("currentPasswordInput").value;
+    const newPassword = document.getElementById("newPasswordInput").value;
+    const confirmPassword = document.getElementById("confirmPasswordInput").value;
+
+    if (!currentPassword) {
+      showInlineAlert("changePasswordAlert", "Current password is required.");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      showInlineAlert("changePasswordAlert", "New password must be at least 6 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      showInlineAlert("changePasswordAlert", "New password and confirmation do not match.");
+      return;
+    }
+
+    const btn = document.getElementById("btnSubmitChangePassword");
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span>Updating Password...</span>`;
+    }
+
+    try {
+      const response = await fetch("/api/profile/change-password/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+          confirm_password: confirmPassword
+        })
+      });
+
+      const resData = await response.json();
+      if (!response.ok) {
+        let msg = "Failed to update password.";
+        if (resData.error) msg = resData.error;
+        else if (resData.current_password) msg = resData.current_password[0];
+        else if (resData.new_password) msg = resData.new_password[0];
+        showInlineAlert("changePasswordAlert", msg);
+        return;
+      }
+
+      showProfileToast("Super Admin password updated successfully.");
+      showInlineAlert("changePasswordAlert", "Password changed successfully.", "success");
+      document.getElementById("changePasswordForm").reset();
+
+      setTimeout(() => {
+        if (alertEl) alertEl.style.display = "none";
+      }, 5000);
+    } catch (err) {
+      console.error("Error changing password:", err);
+      showInlineAlert("changePasswordAlert", "A network error occurred while updating password.");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span>Change Password</span>
+        `;
+      }
+    }
+  }
+</script>
+{% endblock %}

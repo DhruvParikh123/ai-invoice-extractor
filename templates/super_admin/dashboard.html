@@ -1,0 +1,440 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Platform Overview | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- 1. HERO HEADER -->
+  <div class="super-admin-hero">
+    <h1>
+      <span>Platform Overview</span>
+      <span class="platform-brand-badge"><span class="platform-pill-pulse"></span> Live Platform Control</span>
+    </h1>
+    <p>
+      Monitor companies, users, invoice processing, AI usage, and system activity across the entire AI Invoice Assistant SaaS platform.
+    </p>
+  </div>
+
+  <!-- 2. REAL PLATFORM KPI CARDS (8 CARDS) -->
+  <div class="platform-kpi-grid">
+    <!-- 1. Total Companies -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:companies' %}'" style="--kpi-accent: linear-gradient(90deg, #6366f1, #8b5cf6); cursor: pointer;" title="Manage Companies">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Total Companies</span>
+        <div class="platform-kpi-icon" style="background: rgba(99, 102, 241, 0.1); color: #4f46e5;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+            <line x1="9" y1="22" x2="9" y2="22.01"></line>
+            <line x1="15" y1="22" x2="15" y2="22.01"></line>
+            <line x1="9" y1="18" x2="9" y2="18.01"></line>
+            <line x1="15" y1="18" x2="15" y2="18.01"></line>
+            <line x1="9" y1="14" x2="9" y2="14.01"></line>
+            <line x1="15" y1="14" x2="15" y2="14.01"></line>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value">{{ metrics.total_companies|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>Registered multi-tenant workspaces &rarr;</span>
+      </div>
+    </div>
+
+    <!-- 2. Active Companies -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:companies' %}?status=active'" style="--kpi-accent: linear-gradient(90deg, #10b981, #059669); cursor: pointer;" title="View Active Companies">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Active Companies</span>
+        <div class="platform-kpi-icon" style="background: rgba(16, 185, 129, 0.1); color: #059669;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value" style="color: #047857;">{{ metrics.active_companies|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>{{ metrics.inactive_companies|default:"0" }} inactive &bull; {{ metrics.new_companies_30d|default:"0" }} new in 30d</span>
+      </div>
+    </div>
+
+    <!-- 3. Total Users -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:users' %}'" style="--kpi-accent: linear-gradient(90deg, #3b82f6, #0284c7); cursor: pointer;" title="Manage Platform Users">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Total Users</span>
+        <div class="platform-kpi-icon" style="background: rgba(59, 130, 246, 0.1); color: #0284c7;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value">{{ metrics.total_users|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>Across all tenants &rarr;</span>
+      </div>
+    </div>
+
+    <!-- 4. Active Users -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:users' %}?status=active'" style="--kpi-accent: linear-gradient(90deg, #06b6d4, #0891b2); cursor: pointer;" title="View Active Users">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Active Users</span>
+        <div class="platform-kpi-icon" style="background: rgba(6, 182, 212, 0.1); color: #0891b2;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 14 14"></polyline>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value">{{ metrics.active_users|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>{{ metrics.new_users_30d|default:"0" }} joined in last 30d</span>
+      </div>
+    </div>
+
+    <!-- 5. Total Invoices -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:usage' %}'" style="--kpi-accent: linear-gradient(90deg, #8b5cf6, #a855f7); cursor: pointer;" title="View Usage Telemetry">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Total Invoices</span>
+        <div class="platform-kpi-icon" style="background: rgba(139, 92, 246, 0.1); color: #7c3aed;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <line x1="6" y1="8" x2="10" y2="8"></line>
+            <line x1="6" y1="12" x2="14" y2="12"></line>
+            <line x1="6" y1="16" x2="18" y2="16"></line>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value">{{ metrics.total_invoices|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>View usage metrics &rarr;</span>
+      </div>
+    </div>
+
+    <!-- 6. Total Processed Documents -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:usage' %}'" style="--kpi-accent: linear-gradient(90deg, #14b8a6, #0d9488); cursor: pointer;" title="View Storage & Document Stats">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Processed Documents</span>
+        <div class="platform-kpi-icon" style="background: rgba(20, 184, 166, 0.1); color: #0d9488;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value">{{ metrics.total_processed_documents|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>Of {{ metrics.total_documents|default:"0" }} total uploaded docs &rarr;</span>
+      </div>
+    </div>
+
+    <!-- 7. AI Processing Jobs -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:usage' %}'" style="--kpi-accent: linear-gradient(90deg, #ec4899, #db2777); cursor: pointer;" title="View AI & OCR Jobs">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">AI Processing Jobs</span>
+        <div class="platform-kpi-icon" style="background: rgba(236, 72, 153, 0.1); color: #db2777;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value">{{ metrics.ai_processing_jobs|default:"0" }}</div>
+      <div class="platform-kpi-subtext">
+        <span>Gemini &amp; OCR jobs &rarr;</span>
+      </div>
+    </div>
+
+    <!-- 8. Failed Processing Jobs -->
+    <div class="platform-kpi-card" onclick="window.location.href='{% url 'super_admin:jobs' %}?status=failed'" style="--kpi-accent: linear-gradient(90deg, #ef4444, #dc2626); cursor: pointer;" title="Inspect Failed Background Jobs">
+      <div class="platform-kpi-top">
+        <span class="platform-kpi-label">Failed Processing Jobs</span>
+        <div class="platform-kpi-icon" style="background: rgba(239, 68, 68, 0.1); color: #dc2626;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="15" y1="9" x2="9" y2="15"></line>
+            <line x1="9" y1="9" x2="15" y2="15"></line>
+          </svg>
+        </div>
+      </div>
+      <div class="platform-kpi-value" style="color: {% if metrics.failed_processing_jobs > 0 %}#dc2626{% else %}#16a34a{% endif %};">
+        {{ metrics.failed_processing_jobs|default:"0" }}
+      </div>
+      <div class="platform-kpi-subtext">
+        {% if metrics.failed_processing_jobs == 0 %}
+          <span style="color: #16a34a; font-weight: 600;">Zero pipeline failures</span>
+        {% else %}
+          <span style="color: #dc2626;">Inspect background jobs &rarr;</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- PLATFORM MONITORING SHORTCUTS BANNER -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 24px;">
+    <a href="{% url 'super_admin:jobs' %}?status=failed" style="background: #ffffff; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 16px; text-decoration: none; display: flex; align-items: center; justify-content: space-between; transition: all 0.15s ease;" class="hover-shadow">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="color: #ef4444; display: flex;">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+          </svg>
+        </span>
+        <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Processing Failures</span>
+      </div>
+      <span style="font-size: 0.78rem; color: #4f46e5; font-weight: 600;">View Jobs &rarr;</span>
+    </a>
+
+    <a href="{% url 'super_admin:system' %}" style="background: #ffffff; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 16px; text-decoration: none; display: flex; align-items: center; justify-content: space-between; transition: all 0.15s ease;" class="hover-shadow">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="color: #10b981; display: flex;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+        <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">System Health</span>
+      </div>
+      <span style="font-size: 0.78rem; color: #4f46e5; font-weight: 600;">Live Status &rarr;</span>
+    </a>
+
+    <a href="{% url 'super_admin:usage' %}" style="background: #ffffff; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 16px; text-decoration: none; display: flex; align-items: center; justify-content: space-between; transition: all 0.15s ease;" class="hover-shadow">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="color: #7c3aed; display: flex;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></span>
+        <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Storage &amp; Telemetry</span>
+      </div>
+      <span style="font-size: 0.78rem; color: #4f46e5; font-weight: 600;">View Usage &rarr;</span>
+    </a>
+
+    <a href="{% url 'super_admin:audit_logs' %}" style="background: #ffffff; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 12px 16px; text-decoration: none; display: flex; align-items: center; justify-content: space-between; transition: all 0.15s ease;" class="hover-shadow">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="color: #3b82f6; display: flex;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+        <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Administrative Activity</span>
+      </div>
+      <span style="font-size: 0.78rem; color: #4f46e5; font-weight: 600;">Audit Logs &rarr;</span>
+    </a>
+  </div>
+
+  <!-- 3. PLATFORM OVERVIEW (BALANCED 2x2 GRID: NO DEAD BOTTOM SPACE) -->
+  <div class="platform-overview-grid">
+
+    <!-- ROW 1, COL 1: PLATFORM PROCESSING OVERVIEW -->
+    <div class="platform-panel" style="display: flex; flex-direction: column;">
+      <div class="platform-panel-header">
+        <div class="platform-panel-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          Invoice &amp; Document Processing
+        </div>
+        <span class="platform-panel-badge">Platform Pipeline Aggregates</span>
+      </div>
+
+      <div class="processing-status-row" style="grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); margin-bottom: 16px;">
+        <div class="processing-stat-pill" style="padding: 10px 12px;">
+          <div class="stat-label">Processed</div>
+          <div class="stat-val">{{ metrics.total_invoices|default:"0" }}</div>
+        </div>
+        <div class="processing-stat-pill" style="padding: 10px 12px;">
+          <div class="stat-label">Approved/Paid</div>
+          <div class="stat-val" style="color: #059669;">{{ metrics.processing_breakdown.approved|add:metrics.processing_breakdown.paid }}</div>
+        </div>
+        <div class="processing-stat-pill" style="padding: 10px 12px;">
+          <div class="stat-label">Pending</div>
+          <div class="stat-val" style="color: #d97706;">{{ metrics.processing_breakdown.pending_approval|default:"0" }}</div>
+        </div>
+        <div class="processing-stat-pill" style="padding: 10px 12px;">
+          <div class="stat-label">Processing</div>
+          <div class="stat-val" style="color: #4f46e5;">{{ metrics.processing_breakdown.processing|default:"0" }}</div>
+        </div>
+        <div class="processing-stat-pill" style="padding: 10px 12px;">
+          <div class="stat-label">Failures</div>
+          <div class="stat-val" style="color: #dc2626;">{{ metrics.failed_processing_jobs|default:"0" }}</div>
+        </div>
+      </div>
+
+      <!-- Processing Distribution Bar -->
+      <div style="margin-top: auto;">
+        <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">
+          <span>Document Pipeline Status Breakdown</span>
+          <span>Total Docs: {{ metrics.total_documents|default:"0" }}</span>
+        </div>
+        <div class="platform-progress-multi" style="margin: 10px 0 8px;">
+          {% if metrics.total_documents > 0 %}
+            <div class="bar-seg" style="width: {% widthratio metrics.total_processed_documents metrics.total_documents 100 %}%; background: #10b981;" title="Completed Docs"></div>
+            <div class="bar-seg" style="width: {% widthratio metrics.processing_breakdown.processing metrics.total_documents 100 %}%; background: #4f46e5;" title="Processing Docs"></div>
+            <div class="bar-seg" style="width: {% widthratio metrics.failed_processing_jobs metrics.total_documents 100 %}%; background: #ef4444;" title="Failed Docs"></div>
+          {% else %}
+            <div class="bar-seg" style="width: 100%; background: #cbd5e1;" title="No documents uploaded yet"></div>
+          {% endif %}
+        </div>
+        <div style="display: flex; gap: 16px; font-size: 0.74rem; color: var(--text-muted); margin-top: 4px;">
+          <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block;"></span> Completed ({{ metrics.total_processed_documents|default:"0" }})</span>
+          <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4f46e5; display: inline-block;"></span> Active ({{ metrics.processing_breakdown.processing|default:"0" }})</span>
+          <span style="display: flex; align-items: center; gap: 4px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444; display: inline-block;"></span> Failed ({{ metrics.failed_processing_jobs|default:"0" }})</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 1, COL 2: SYSTEM HEALTH (COMPACT 2-COLUMN SERVICES) -->
+    <div class="platform-panel" style="display: flex; flex-direction: column;">
+      <div class="platform-panel-header" style="padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle, #e2e8f0); margin-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <div class="platform-panel-title" style="margin: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #7c3aed;">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            System Health
+          </div>
+          {% if health.is_healthy %}
+            <span class="health-badge badge-healthy" style="font-size: 0.72rem; padding: 2px 8px;">✓ Operational</span>
+          {% elif health.overall_status == 'Warning' %}
+            <span class="health-badge badge-warning" style="font-size: 0.72rem; padding: 2px 8px;">⚠ Degraded</span>
+          {% else %}
+            <span class="health-badge badge-unavailable" style="font-size: 0.72rem; padding: 2px 8px;">✕ Attention</span>
+          {% endif %}
+        </div>
+        <a href="{% url 'super_admin:system' %}" style="font-size: 0.78rem; color: #7c3aed; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+          Diagnostics &rarr;
+        </a>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 10px; padding: 0 2px;">
+        <span>Last checked: <strong style="color: var(--text-secondary);">{{ health.last_checked|default:'Just now' }}</strong></span>
+        <span><strong style="color: #059669;">{{ health.healthy_count }}</strong> of {{ health.total_services }} OK</span>
+      </div>
+
+      <div class="dashboard-health-grid">
+        {% for svc in health.service_list %}
+        <div class="dashboard-health-item" title="{{ svc.name }}: {{ svc.summary }}">
+          <div class="health-meta">
+            <div class="health-status-dot {{ svc.status_code }}"></div>
+            <div class="health-name">{{ svc.name }}</div>
+          </div>
+          <span class="health-pill {{ svc.status_code }}">{{ svc.status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border-subtle, #e2e8f0); text-align: right;">
+        <a href="{% url 'super_admin:system' %}" style="font-size: 0.76rem; font-weight: 600; color: #7c3aed; text-decoration: none;">
+          View Full Diagnostics & Subsystems &rarr;
+        </a>
+      </div>
+    </div>
+
+    <!-- ROW 2, COL 1: COMPANY OVERVIEW TABLE -->
+    <div class="platform-panel" style="display: flex; flex-direction: column;">
+      <div class="platform-panel-header">
+        <div class="platform-panel-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+            <line x1="9" y1="22" x2="9" y2="22.01"></line>
+            <line x1="15" y1="22" x2="15" y2="22.01"></line>
+          </svg>
+          Company Overview
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <span class="platform-panel-badge" style="background: rgba(16, 185, 129, 0.1); color: #059669;">{{ metrics.active_companies }} Active</span>
+          <span class="platform-panel-badge" style="background: rgba(100, 116, 139, 0.1); color: #475569;">{{ metrics.inactive_companies }} Inactive</span>
+          <span class="platform-panel-badge" style="background: rgba(124, 58, 237, 0.1); color: #6d28d9;">{{ metrics.new_companies_30d }} New (30d)</span>
+        </div>
+      </div>
+
+      {% if companies_summary %}
+      <div class="table-responsive platform-table-wrap" style="overflow-x: auto; flex: 1;">
+        <table class="platform-table">
+          <thead>
+            <tr>
+              <th>Organization</th>
+              <th>Currency</th>
+              <th>Users</th>
+              <th>Invoices</th>
+              <th>Status</th>
+              <th>Registered</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for comp in companies_summary %}
+            <tr>
+              <td>
+                <div style="font-weight: 600; color: var(--text-primary);">{{ comp.name }}</div>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">{{ comp.legal_name|default:comp.tax_id|default:"Standard Tenant" }}</div>
+              </td>
+              <td>
+                <span style="font-family: monospace; font-weight: 600; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">{{ comp.default_currency }}</span>
+              </td>
+              <td>{{ comp.user_count }}</td>
+              <td>{{ comp.invoice_count }}</td>
+              <td>
+                {% if comp.is_active %}
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #059669; background: #d1fae5; padding: 2px 8px; border-radius: 999px;">Active</span>
+                {% else %}
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 999px;">Inactive</span>
+                {% endif %}
+              </td>
+              <td style="font-size: 0.76rem; color: var(--text-muted);">{{ comp.created_at|date:"M d, Y" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="text-align: center; padding: 28px 20px; color: var(--text-muted); font-size: 0.88rem; flex: 1;">
+        No company workspaces registered yet.
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- ROW 2, COL 2: RECENT PLATFORM ACTIVITY (ONLY 5 ITEMS) -->
+    <div class="platform-panel" style="display: flex; flex-direction: column;">
+      <div class="platform-panel-header">
+        <div class="platform-panel-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 14 14"></polyline>
+          </svg>
+          Recent Platform Activity
+        </div>
+        <a href="{% url 'super_admin:audit_logs' %}" style="font-size: 0.76rem; color: #4f46e5; text-decoration: none; font-weight: 600;">View Audit Logs &rarr;</a>
+      </div>
+
+      {% if recent_activity %}
+      <div class="activity-feed-list" style="flex: 1;">
+        {% for ev in recent_activity|slice:":5" %}
+        <div class="activity-feed-item">
+          <div class="activity-feed-icon" style="background: {% if ev.type == 'invoice_review' %}rgba(99, 102, 241, 0.1); color: #4f46e5;{% elif ev.type == 'user_created' %}rgba(16, 185, 129, 0.1); color: #059669;{% else %}rgba(124, 58, 237, 0.1); color: #7c3aed;{% endif %}">
+            {% if ev.type == 'invoice_review' %}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              </svg>
+            {% elif ev.type == 'user_created' %}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+              </svg>
+            {% else %}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+              </svg>
+            {% endif %}
+          </div>
+          <div class="activity-feed-content">
+            <div class="activity-feed-title" title="{{ ev.title }}">{{ ev.title }}</div>
+            <div class="activity-feed-desc">{{ ev.description }}</div>
+            <div class="activity-feed-meta">
+              <span>{{ ev.company }}</span> &bull; <span>{{ ev.timestamp|timesince }} ago</span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div style="text-align: center; padding: 24px 16px; color: var(--text-muted); font-size: 0.88rem; flex: 1;">
+        No platform activities logged yet.
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}

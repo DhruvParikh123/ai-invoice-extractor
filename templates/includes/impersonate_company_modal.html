@@ -1,0 +1,358 @@
+<!-- ENTER COMPANY IMPERSONATION WORKFLOW MODALS -->
+
+<!-- 1. CONFIRM ENTER COMPANY PORTAL -->
+<div id="enterCompanyConfirmModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog" style="max-width: 480px;">
+    <div class="platform-modal-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(99, 102, 241, 0.12); color: #6366f1; display: flex; align-items: center; justify-content: center;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+        </div>
+        <div>
+          <h3 class="platform-modal-title" style="margin: 0; font-size: 1.15rem;">Enter Company Portal</h3>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">Temporary Administrator Impersonation</div>
+        </div>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeEnterCompanyConfirmModal()">&times;</button>
+    </div>
+    <div class="platform-modal-body" style="padding: 20px 24px;">
+      <div style="background: rgba(248, 250, 252, 0.8); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 16px; margin-bottom: 16px;">
+        <div style="margin-bottom: 12px;">
+          <div style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.04em;">Company</div>
+          <div id="impersonateTargetCompName" style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">—</div>
+        </div>
+        <div>
+          <div style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.04em;">Administrator</div>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+            <div id="impersonateTargetAdminName" style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary);">—</div>
+            <div id="impersonateTargetAdminEmail" style="font-size: 0.82rem; color: #6366f1;">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; background: rgba(99, 102, 241, 0.06); border-left: 3px solid #6366f1; padding: 10px 14px; border-radius: 4px;">
+        You will access this company's portal under this Administrator's operational context. Your Super Admin privileges remain intact, and you can return at any time using the persistent banner.
+      </div>
+    </div>
+    <div class="platform-modal-footer" style="padding: 16px 24px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeEnterCompanyConfirmModal()">Cancel</button>
+      <button type="button" class="btn-platform-primary" id="btnConfirmEnterPortal" onclick="confirmEnterCompany()" style="background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);">
+        Enter Company Portal &rarr;
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. NO COMPANY ADMINISTRATOR DETECTED -->
+<div id="noCompanyAdminModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog" style="max-width: 480px;">
+    <div class="platform-modal-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(245, 158, 11, 0.14); color: #d97706; display: flex; align-items: center; justify-content: center;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+        <div>
+          <h3 class="platform-modal-title" style="margin: 0; font-size: 1.15rem;">No Company Administrator</h3>
+          <div style="font-size: 0.78rem; color: #d97706; font-weight: 600;">Action Required</div>
+        </div>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeNoCompanyAdminModal()">&times;</button>
+    </div>
+    <div class="platform-modal-body" style="padding: 20px 24px;">
+      <div style="background: rgba(254, 243, 199, 0.4); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 10px; padding: 16px; margin-bottom: 16px;">
+        <div style="font-size: 0.85rem; font-weight: 700; color: #92400e; margin-bottom: 4px;" id="noAdminCompName">Organization</div>
+        <p style="font-size: 0.875rem; color: #78350f; margin: 0; line-height: 1.5;">
+          This company currently has no active administrator. Create a Company Admin to access the company portal.
+        </p>
+      </div>
+
+      <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
+        Every tenant workspace requires at least one designated Company Administrator (role: <code>ADMIN</code>) to manage organization credentials, staff roles, and invoice workflows.
+      </div>
+    </div>
+    <div class="platform-modal-footer" style="padding: 16px 24px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeNoCompanyAdminModal()">Cancel</button>
+      <button type="button" class="btn-platform-primary" onclick="openCreateCompanyAdminModal()" style="background: #047857;">
+        Create Company Admin &rarr;
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. CREATE COMPANY ADMIN MODAL -->
+<div id="createCompanyAdminModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog" style="max-width: 540px;">
+    <div class="platform-modal-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); color: #059669; display: flex; align-items: center; justify-content: center;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7.5" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+        </div>
+        <div>
+          <h3 class="platform-modal-title" style="margin: 0; font-size: 1.15rem;">Create Company Administrator</h3>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">Designate Primary Tenant Admin</div>
+        </div>
+      </div>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeCreateCompanyAdminModal()">&times;</button>
+    </div>
+    <form id="createCompanyAdminForm" onsubmit="submitCreateCompanyAdmin(event)">
+      <div class="platform-modal-body" style="padding: 20px 24px;">
+        <!-- Pre-filled Company & Locked Role Banner -->
+        <div style="background: rgba(248, 250, 252, 0.9); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between;">
+          <div>
+            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted);">Assigned Organization</div>
+            <div id="newAdminTargetCompDisplay" style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">—</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted);">Enforced Role</div>
+            <span style="display: inline-block; background: #e0e7ff; color: #3730a3; font-weight: 700; font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; margin-top: 2px;">
+              ADMIN (Company Admin)
+            </span>
+          </div>
+        </div>
+
+        <div id="createAdminAlertMsg" style="display: none; padding: 10px 14px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 14px;"></div>
+
+        <div class="platform-form-grid" style="grid-template-columns: 1fr 1fr; gap: 14px;">
+          <div class="platform-form-group">
+            <label style="font-size: 0.8rem; font-weight: 600;">First Name *</label>
+            <input type="text" id="newAdminFirstName" class="platform-form-input" required placeholder="e.g. Sarah">
+          </div>
+          <div class="platform-form-group">
+            <label style="font-size: 0.8rem; font-weight: 600;">Last Name *</label>
+            <input type="text" id="newAdminLastName" class="platform-form-input" required placeholder="e.g. Jenkins">
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label style="font-size: 0.8rem; font-weight: 600;">Email Address *</label>
+            <input type="email" id="newAdminEmail" class="platform-form-input" required placeholder="admin@company.com">
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label style="font-size: 0.8rem; font-weight: 600;">Contact Phone (Optional)</label>
+            <input type="text" id="newAdminPhone" class="platform-form-input" placeholder="+1 (555) 000-0000">
+          </div>
+          <div class="platform-form-group">
+            <label style="font-size: 0.8rem; font-weight: 600;">Password *</label>
+            <input type="password" id="newAdminPassword" class="platform-form-input" required minlength="6" placeholder="Min. 6 characters">
+          </div>
+          <div class="platform-form-group">
+            <label style="font-size: 0.8rem; font-weight: 600;">Confirm Password *</label>
+            <input type="password" id="newAdminConfirmPassword" class="platform-form-input" required minlength="6" placeholder="Re-type password">
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer" style="padding: 16px 24px;">
+        <button type="button" class="btn-platform-secondary" onclick="closeCreateCompanyAdminModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary" id="btnSubmitCreateAdmin" style="background: linear-gradient(135deg, #059669 0%, #10b981 100%);">
+          Create Administrator & Enter &rarr;
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// IMPERSONATION WORKFLOW STATE
+let activeImpersonateCompanyId = null;
+let activeImpersonateCompanyName = "";
+let activeCompanyAdminInfo = null;
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+async function handleEnterCompany(companyId, companyName) {
+  activeImpersonateCompanyId = companyId;
+  activeImpersonateCompanyName = companyName || ("Company #" + companyId);
+
+  try {
+    const response = await fetch(`/super-admin/api/companies/${companyId}/admin-check/`, {
+      headers: {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    });
+    const data = await response.json();
+
+    if (data.status === 'success') {
+      if (data.has_admin && data.admin) {
+        // Active Admin exists -> show confirmation modal
+        activeCompanyAdminInfo = data.admin;
+        document.getElementById('impersonateTargetCompName').textContent = data.company.name;
+        document.getElementById('impersonateTargetAdminName').textContent = data.admin.full_name || data.admin.username;
+        document.getElementById('impersonateTargetAdminEmail').textContent = `(${data.admin.email})`;
+        document.getElementById('enterCompanyConfirmModal').style.display = 'flex';
+      } else {
+        // No active Admin exists -> show No Company Administrator modal
+        activeCompanyAdminInfo = null;
+        document.getElementById('noAdminCompName').textContent = activeImpersonateCompanyName;
+        document.getElementById('noCompanyAdminModal').style.display = 'flex';
+      }
+    } else {
+      alert(data.error || "Failed to check company administrator status.");
+    }
+  } catch (err) {
+    console.error("Error checking company admin:", err);
+    alert("Network error while verifying company administrator status.");
+  }
+}
+
+function closeEnterCompanyConfirmModal() {
+  document.getElementById('enterCompanyConfirmModal').style.display = 'none';
+}
+
+function closeNoCompanyAdminModal() {
+  document.getElementById('noCompanyAdminModal').style.display = 'none';
+}
+
+function openCreateCompanyAdminModal() {
+  closeNoCompanyAdminModal();
+  document.getElementById('newAdminTargetCompDisplay').textContent = activeImpersonateCompanyName;
+  document.getElementById('createAdminAlertMsg').style.display = 'none';
+  document.getElementById('createCompanyAdminForm').reset();
+  document.getElementById('createCompanyAdminModal').style.display = 'flex';
+}
+
+function closeCreateCompanyAdminModal() {
+  document.getElementById('createCompanyAdminModal').style.display = 'none';
+}
+
+async function confirmEnterCompany() {
+  if (!activeImpersonateCompanyId) return;
+
+  const btn = document.getElementById('btnConfirmEnterPortal');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="platform-spinner" style="margin-right: 6px;"></span> Entering Portal...`;
+
+  try {
+    const csrftoken = getCookie('csrftoken');
+    const response = await fetch('/super-admin/impersonate/start/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify({ company_id: activeImpersonateCompanyId })
+    });
+
+    const data = await response.json();
+    if (response.ok && data.status === 'success') {
+      window.location.href = data.redirect_url || '/dashboard/';
+    } else {
+      alert(data.error || "Failed to enter company portal.");
+      btn.disabled = false;
+      btn.innerHTML = "Enter Company Portal &rarr;";
+    }
+  } catch (err) {
+    console.error("Error entering company portal:", err);
+    alert("Network error starting impersonation session.");
+    btn.disabled = false;
+    btn.innerHTML = "Enter Company Portal &rarr;";
+  }
+}
+
+async function submitCreateCompanyAdmin(e) {
+  e.preventDefault();
+  if (!activeImpersonateCompanyId) return;
+
+  const password = document.getElementById('newAdminPassword').value;
+  const confirmPassword = document.getElementById('newAdminConfirmPassword').value;
+  const alertDiv = document.getElementById('createAdminAlertMsg');
+
+  if (password !== confirmPassword) {
+    alertDiv.style.display = 'block';
+    alertDiv.style.background = '#fef2f2';
+    alertDiv.style.border = '1px solid #f87171';
+    alertDiv.style.color = '#991b1b';
+    alertDiv.textContent = 'Passwords do not match. Please verify.';
+    return;
+  }
+
+  const payload = {
+    first_name: document.getElementById('newAdminFirstName').value.trim(),
+    last_name: document.getElementById('newAdminLastName').value.trim(),
+    email: document.getElementById('newAdminEmail').value.trim(),
+    phone: document.getElementById('newAdminPhone').value.trim(),
+    password: password,
+    confirm_password: confirmPassword
+  };
+
+  const btn = document.getElementById('btnSubmitCreateAdmin');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="platform-spinner" style="margin-right: 6px;"></span> Creating Administrator...`;
+
+  try {
+    const csrftoken = getCookie('csrftoken');
+    const response = await fetch(`/super-admin/api/companies/${activeImpersonateCompanyId}/create-admin/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+    if (response.ok && data.status === 'success') {
+      // Admin created! Now immediately enter the company context as per Test 6
+      btn.innerHTML = `<span class="platform-spinner" style="margin-right: 6px;"></span> Entering Portal...`;
+      const enterRes = await fetch('/super-admin/impersonate/start/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken,
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ company_id: activeImpersonateCompanyId })
+      });
+      const enterData = await enterRes.json();
+      if (enterRes.ok && enterData.status === 'success') {
+        window.location.href = enterData.redirect_url || '/dashboard/';
+      } else {
+        window.location.reload();
+      }
+    } else {
+      alertDiv.style.display = 'block';
+      alertDiv.style.background = '#fef2f2';
+      alertDiv.style.border = '1px solid #f87171';
+      alertDiv.style.color = '#991b1b';
+      alertDiv.textContent = data.error || 'Failed to create administrator.';
+      btn.disabled = false;
+      btn.innerHTML = 'Create Administrator & Enter &rarr;';
+    }
+  } catch (err) {
+    console.error("Error creating company admin:", err);
+    alertDiv.style.display = 'block';
+    alertDiv.style.background = '#fef2f2';
+    alertDiv.style.border = '1px solid #f87171';
+    alertDiv.style.color = '#991b1b';
+    alertDiv.textContent = 'Network error while creating company administrator.';
+    btn.disabled = false;
+    btn.innerHTML = 'Create Administrator & Enter &rarr;';
+  }
+}
+</script>

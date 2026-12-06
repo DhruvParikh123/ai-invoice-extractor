@@ -1,0 +1,377 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Subscriptions & Billing | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- Hero Header -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Subscriptions & Billing</span>
+          <span class="platform-brand-badge">{{ total_subscriptions }} Subscriptions</span>
+        </h1>
+        <p>
+          Monitor SaaS plan subscriptions across organizations, track trial lifecycles, and assign plan tiers.
+        </p>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <a href="{% url 'super_admin:packages' %}" class="btn-platform-secondary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line>
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          </svg>
+          Manage Plan Tiers &rarr;
+        </a>
+        <button type="button" class="btn-platform-primary" onclick="openAssignSubModal()">
+          Assign Subscription
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Counters -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px;">
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #6d28d9;">
+      <span class="platform-kpi-label">Total Subscriptions</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px;">{{ total_subscriptions }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #10b981;">
+      <span class="platform-kpi-label">Active Subscriptions</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #047857;">{{ active_subscriptions }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #8b5cf6;">
+      <span class="platform-kpi-label">Trial Evaluations</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #6d28d9;">{{ trial_subscriptions }}</div>
+    </div>
+    <div class="platform-kpi-card" style="padding: 14px 18px; --kpi-accent: #ef4444;">
+      <span class="platform-kpi-label">Expired / Cancelled</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #dc2626;">{{ expired_subscriptions }}</div>
+    </div>
+  </div>
+
+  <!-- Filters Toolbar -->
+  <div class="platform-panel" style="padding: 16px 20px; margin-bottom: 20px;">
+    <form method="get" class="platform-toolbar" style="margin-bottom: 0;">
+      <div class="platform-filter-group">
+        <div class="platform-search-box">
+          <svg class="platform-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" name="search" value="{{ search_query }}" placeholder="Search company name...">
+        </div>
+
+        <select name="status" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          {% for s_code, s_label in statuses %}
+          <option value="{{ s_code }}" {% if status_filter == s_code %}selected{% endif %}>{{ s_label }}</option>
+          {% endfor %}
+        </select>
+
+        <select name="package" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Packages</option>
+          {% for pkg in packages %}
+          <option value="{{ pkg.slug }}" {% if package_filter == pkg.slug %}selected{% endif %}>{{ pkg.name }}</option>
+          {% endfor %}
+        </select>
+
+        <button type="submit" class="btn-platform-secondary">Filter</button>
+        {% if search_query or status_filter or package_filter %}
+        <a href="{% url 'super_admin:subscriptions' %}" class="btn-platform-secondary" style="color: #dc2626;">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Subscriptions Table -->
+  <div class="platform-panel" style="padding: 0; overflow: hidden;">
+    <div class="table-responsive platform-table-wrap" style="overflow-x: auto;">
+      <table class="platform-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Package</th>
+            <th>Monthly Price</th>
+            <th>Status</th>
+            <th>Start Date</th>
+            <th>End Date</th>
+            <th>Days Left</th>
+            <th>Auto Renew</th>
+            <th style="text-align: right; padding-right: 20px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if subscriptions %}
+            {% for s in subscriptions %}
+            <tr>
+              <td>
+                <div style="font-weight: 700; color: var(--text-primary);">
+                  <a href="{% url 'super_admin:company_detail' s.company.id %}" style="color: inherit; text-decoration: none;">
+                    {{ s.company.name }}
+                  </a>
+                </div>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">{{ s.company.country }}</div>
+              </td>
+              <td>
+                <span style="font-weight: 600; color: var(--text-primary);">{{ s.package.name }}</span>
+              </td>
+              <td>
+                <span style="font-family: monospace; font-weight: 600;">{{ default_currency|currency_symbol }}{{ s.package.price_monthly }}/mo</span>
+              </td>
+              <td>
+                <span class="badge-sub {% if s.status == 'ACTIVE' %}badge-sub-active{% elif s.status == 'TRIAL' %}badge-sub-trial{% elif s.status == 'EXPIRED' %}badge-sub-expired{% elif s.status == 'CANCELLED' %}badge-sub-expired{% else %}badge-sub-suspended{% endif %}">
+                  {{ s.get_status_display }}
+                </span>
+              </td>
+              <td style="font-size: 0.8rem; color: var(--text-muted);">
+                {{ s.start_date|date:"M d, Y" }}
+              </td>
+              <td style="font-size: 0.8rem; color: var(--text-muted);">
+                {{ s.end_date|date:"M d, Y"|default:"Indefinite" }}
+              </td>
+              <td>
+                {% if s.days_remaining <= 5 and s.days_remaining > 0 %}
+                  <span style="color: #dc2626; font-weight: 700;">{{ s.days_remaining }}d</span>
+                {% else %}
+                  <span style="color: var(--text-secondary); font-weight: 500;">{{ s.days_remaining }}d</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if s.auto_renew %}
+                  <span style="font-size: 0.75rem; color: #047857; font-weight: 600;">Yes</span>
+                {% else %}
+                  <span style="font-size: 0.75rem; color: var(--text-muted);">No</span>
+                {% endif %}
+              </td>
+              <td style="text-align: right; padding-right: 20px;">
+                <button type="button" class="table-action-btn" onclick="openEditSubModal({{ s.id }}, {{ s.package.id }}, '{{ s.status }}', '{{ s.start_date|date:'Y-m-d' }}', '{{ s.end_date|date:'Y-m-d'|default:'' }}', {{ s.auto_renew|yesno:'true,false' }})" title="Edit Subscription">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                  </svg>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="9" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                No subscriptions matching the filter criteria.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% include 'super_admin/includes/pagination_bar.html' with page_obj=page_obj item_label='subscriptions' %}
+  </div>
+</div>
+
+<!-- MODAL: ASSIGN SUBSCRIPTION -->
+<div id="assignSubModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Assign Organization Subscription</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeAssignSubModal()">&times;</button>
+    </div>
+    <form id="assignSubForm" onsubmit="handleAssignSub(event)">
+      <div class="platform-modal-body">
+        <div class="platform-form-group" style="margin-bottom: 14px;">
+          <label>Target Organization *</label>
+          <select id="assignCompanyId" class="platform-form-input" required>
+            {% for comp in companies %}
+            <option value="{{ comp.id }}">{{ comp.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="platform-form-group" style="margin-bottom: 14px;">
+          <label>Subscription Package *</label>
+          <select id="assignPackageId" class="platform-form-input" required>
+            {% for pkg in packages %}
+            <option value="{{ pkg.id }}">{{ pkg.name }} (${{ pkg.price_monthly }}/mo) — {{ pkg.max_users }} users, {{ pkg.max_invoices_per_month }} inv/mo</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="platform-form-grid" style="margin-bottom: 14px;">
+          <div class="platform-form-group">
+            <label>Subscription Status *</label>
+            <select id="assignStatus" class="platform-form-input">
+              <option value="ACTIVE" selected>Active</option>
+              <option value="TRIAL">Trial</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
+          </div>
+          <div class="platform-form-group">
+            <label>Auto Renew</label>
+            <select id="assignAutoRenew" class="platform-form-input">
+              <option value="true" selected>Yes, Auto-Renew</option>
+              <option value="false">No</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeAssignSubModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Assign Plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: EDIT SUBSCRIPTION -->
+<div id="editSubModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Edit Subscription</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeEditSubModal()">&times;</button>
+    </div>
+    <form id="editSubForm" onsubmit="handleEditSub(event)">
+      <input type="hidden" id="editSubId">
+      <div class="platform-modal-body">
+        <div class="platform-form-group" style="margin-bottom: 14px;">
+          <label>Plan Tier *</label>
+          <select id="editSubPackageId" class="platform-form-input" required>
+            {% for pkg in packages %}
+            <option value="{{ pkg.id }}">{{ pkg.name }} (${{ pkg.price_monthly }}/mo)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="platform-form-grid" style="margin-bottom: 14px;">
+          <div class="platform-form-group">
+            <label>Lifecycle Status *</label>
+            <select id="editSubStatus" class="platform-form-input">
+              {% for s_code, s_label in statuses %}
+              <option value="{{ s_code }}">{{ s_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="platform-form-group">
+            <label>Auto Renew</label>
+            <select id="editSubAutoRenew" class="platform-form-input">
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </div>
+        </div>
+        <div class="platform-form-grid">
+          <div class="platform-form-group">
+            <label>Start Date</label>
+            <input type="date" id="editSubStartDate" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>End Date</label>
+            <input type="date" id="editSubEndDate" class="platform-form-input">
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeEditSubModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openAssignSubModal() {
+  document.getElementById('assignSubModal').style.display = 'flex';
+}
+function closeAssignSubModal() {
+  document.getElementById('assignSubModal').style.display = 'none';
+}
+
+function openEditSubModal(id, packageId, status, startDate, endDate, autoRenew) {
+  document.getElementById('editSubId').value = id;
+  document.getElementById('editSubPackageId').value = packageId;
+  document.getElementById('editSubStatus').value = status;
+  document.getElementById('editSubStartDate').value = startDate;
+  document.getElementById('editSubEndDate').value = endDate;
+  document.getElementById('editSubAutoRenew').value = autoRenew ? 'true' : 'false';
+  document.getElementById('editSubModal').style.display = 'flex';
+}
+function closeEditSubModal() {
+  document.getElementById('editSubModal').style.display = 'none';
+}
+
+async function handleAssignSub(e) {
+  e.preventDefault();
+  const payload = {
+    company: document.getElementById('assignCompanyId').value,
+    package: document.getElementById('assignPackageId').value,
+    status: document.getElementById('assignStatus').value,
+    auto_renew: document.getElementById('assignAutoRenew').value === 'true',
+  };
+  try {
+    const res = await fetch('/super-admin/api/subscriptions/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error || 'Failed to assign subscription.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+async function handleEditSub(e) {
+  e.preventDefault();
+  const id = document.getElementById('editSubId').value;
+  const payload = {
+    package: document.getElementById('editSubPackageId').value,
+    status: document.getElementById('editSubStatus').value,
+    auto_renew: document.getElementById('editSubAutoRenew').value === 'true',
+    start_date: document.getElementById('editSubStartDate').value || null,
+    end_date: document.getElementById('editSubEndDate').value || null,
+  };
+  try {
+    const res = await fetch(`/super-admin/api/subscriptions/${id}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error || 'Failed to update subscription.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+{% endblock %}

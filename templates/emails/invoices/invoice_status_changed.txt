@@ -1,0 +1,17 @@
+Hello {{ recipient_name }},
+
+Invoice {{ invoice_number }} from {{ vendor_name }} has been updated.
+
+Action: {{ event_title|default:'Status Changed' }}
+{% if previous_status %}Previous Status: {{ previous_status }}{% endif %}
+New Status: {{ new_status }}
+{% if total_formatted %}Total: {{ total_formatted }}{% endif %}
+{% if actor_name %}Action By: {{ actor_name }}{% endif %}
+{% if comment or notes or reason %}Remarks/Notes: {{ comment|default:notes|default:reason }}{% endif %}
+
+View Invoice:
+{{ invoice_url }}
+
+--
+AI Invoice Assistant
+To manage your notification alerts, visit: {{ preferences_url|default:'#' }}

@@ -1,0 +1,305 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Packages & Plan Tiers | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- Hero Header -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Packages & Plan Tiers</span>
+          <span class="platform-brand-badge">{{ packages|length }} Plans Available</span>
+        </h1>
+        <p>
+          Configure SaaS subscription packages, enforce tenant user & invoice quotas, and manage feature flags.
+        </p>
+      </div>
+      <div>
+        <button type="button" class="btn-platform-primary" onclick="openCreatePackageModal()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Create Plan Tier
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Package Cards Grid -->
+  <div class="package-cards-grid">
+    {% for pkg in packages %}
+    <div class="package-card" style="{% if pkg.is_default_trial %}border-color: #a78bfa; background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);{% endif %}">
+      <div>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; color: var(--text-primary);">
+            {{ pkg.name }}
+          </h3>
+          <div style="display: flex; gap: 6px;">
+            {% if pkg.is_default_trial %}
+              <span class="platform-brand-badge" style="background: #ede9fe; color: #6d28d9;">Default Trial</span>
+            {% endif %}
+            {% if pkg.is_active %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #d1fae5; padding: 2px 8px; border-radius: 999px;">Active</span>
+            {% else %}
+              <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 999px;">Inactive</span>
+            {% endif %}
+          </div>
+        </div>
+
+        <p style="font-size: 0.86rem; color: var(--text-secondary); min-height: 40px; margin-bottom: 12px; line-height: 1.5;">
+          {{ pkg.description|default:"No description provided." }}
+        </p>
+
+        <div class="package-card-price">
+          {{ default_currency|currency_symbol }}{{ pkg.price_monthly }}<span> / month</span>
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 16px;">
+          {% if pkg.price_yearly > 0 %}
+            or {{ default_currency|currency_symbol }}{{ pkg.price_yearly }} billed annually
+          {% else %}
+            Complimentary / zero-charge tier
+          {% endif %}
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border-subtle); margin-bottom: 16px;">
+
+        <ul class="package-features-list">
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <strong>{{ pkg.max_users }}</strong> Maximum Users
+          </li>
+          <li>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <strong>{{ pkg.max_invoices_per_month }}</strong> Invoices per Month
+          </li>
+          <li>
+            {% if pkg.ai_processing_enabled %}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              Gemini 2.5 Pro AI Parsing: <strong>Enabled</strong>
+            {% else %}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              Gemini 2.5 Pro AI Parsing: <span style="color: var(--text-muted);">Disabled</span>
+            {% endif %}
+          </li>
+          <li>
+            {% if pkg.ocr_enabled %}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              PaddleOCR & PDF Pipeline: <strong>Active</strong>
+            {% else %}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              PaddleOCR & PDF Pipeline: <span style="color: var(--text-muted);">Disabled</span>
+            {% endif %}
+          </li>
+        </ul>
+      </div>
+
+      <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">
+          {{ pkg.sub_count }} active companies
+        </span>
+        <button type="button" class="btn-platform-secondary" style="height: 32px; padding: 0 12px; font-size: 0.8rem;" onclick="openEditPackageModal({{ pkg.id }}, '{{ pkg.name|escapejs }}', '{{ pkg.description|escapejs }}', '{{ pkg.price_monthly }}', '{{ pkg.price_yearly }}', {{ pkg.max_users }}, {{ pkg.max_invoices_per_month }}, {{ pkg.ai_processing_enabled|yesno:'true,false' }}, {{ pkg.ocr_enabled|yesno:'true,false' }}, {{ pkg.is_active|yesno:'true,false' }})">
+          Edit Plan
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- MODAL: CREATE PACKAGE -->
+<div id="createPackageModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Create Plan Tier</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeCreatePackageModal()">&times;</button>
+    </div>
+    <form id="createPackageForm" onsubmit="handleCreatePackage(event)">
+      <div class="platform-modal-body">
+        <div class="platform-form-grid" style="margin-bottom: 14px;">
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Package Name *</label>
+            <input type="text" id="newPkgName" class="platform-form-input" required placeholder="e.g. Growth Tier">
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Description</label>
+            <textarea id="newPkgDesc" class="platform-form-input" style="height: 60px; resize: vertical;" placeholder="Target organization size, highlights..."></textarea>
+          </div>
+          <div class="platform-form-group">
+            <label>Monthly Price ({{ default_currency|currency_symbol }} {{ default_currency }}) *</label>
+            <input type="number" step="0.01" id="newPkgMonthly" class="platform-form-input" required value="49.00">
+          </div>
+          <div class="platform-form-group">
+            <label>Annual Price ({{ default_currency|currency_symbol }} {{ default_currency }})</label>
+            <input type="number" step="0.01" id="newPkgYearly" class="platform-form-input" value="490.00">
+          </div>
+          <div class="platform-form-group">
+            <label>Max Users *</label>
+            <input type="number" id="newPkgUsers" class="platform-form-input" required value="10">
+          </div>
+          <div class="platform-form-group">
+            <label>Max Invoices/Mo *</label>
+            <input type="number" id="newPkgInvoices" class="platform-form-input" required value="250">
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeCreatePackageModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Create Plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: EDIT PACKAGE -->
+<div id="editPackageModal" class="platform-modal-backdrop" style="display: none;">
+  <div class="platform-modal-dialog">
+    <div class="platform-modal-header">
+      <h3 class="platform-modal-title">Edit Plan Tier</h3>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeEditPackageModal()">&times;</button>
+    </div>
+    <form id="editPackageForm" onsubmit="handleEditPackage(event)">
+      <input type="hidden" id="editPkgId">
+      <div class="platform-modal-body">
+        <div class="platform-form-grid" style="margin-bottom: 14px;">
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Package Name *</label>
+            <input type="text" id="editPkgName" class="platform-form-input" required>
+          </div>
+          <div class="platform-form-group" style="grid-column: span 2;">
+            <label>Description</label>
+            <textarea id="editPkgDesc" class="platform-form-input" style="height: 60px; resize: vertical;"></textarea>
+          </div>
+          <div class="platform-form-group">
+            <label>Monthly Price ({{ default_currency|currency_symbol }} {{ default_currency }}) *</label>
+            <input type="number" step="0.01" id="editPkgMonthly" class="platform-form-input" required>
+          </div>
+          <div class="platform-form-group">
+            <label>Annual Price ({{ default_currency|currency_symbol }} {{ default_currency }})</label>
+            <input type="number" step="0.01" id="editPkgYearly" class="platform-form-input">
+          </div>
+          <div class="platform-form-group">
+            <label>Max Users *</label>
+            <input type="number" id="editPkgUsers" class="platform-form-input" required>
+          </div>
+          <div class="platform-form-group">
+            <label>Max Invoices/Mo *</label>
+            <input type="number" id="editPkgInvoices" class="platform-form-input" required>
+          </div>
+        </div>
+      </div>
+      <div class="platform-modal-footer">
+        <button type="button" class="btn-platform-secondary" onclick="closeEditPackageModal()">Cancel</button>
+        <button type="submit" class="btn-platform-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openCreatePackageModal() {
+  document.getElementById('createPackageModal').style.display = 'flex';
+}
+function closeCreatePackageModal() {
+  document.getElementById('createPackageModal').style.display = 'none';
+}
+
+function openEditPackageModal(id, name, desc, monthly, yearly, users, invoices, ai, ocr, active) {
+  document.getElementById('editPkgId').value = id;
+  document.getElementById('editPkgName').value = name;
+  document.getElementById('editPkgDesc').value = desc;
+  document.getElementById('editPkgMonthly').value = monthly;
+  document.getElementById('editPkgYearly').value = yearly;
+  document.getElementById('editPkgUsers').value = users;
+  document.getElementById('editPkgInvoices').value = invoices;
+  document.getElementById('editPackageModal').style.display = 'flex';
+}
+function closeEditPackageModal() {
+  document.getElementById('editPackageModal').style.display = 'none';
+}
+
+async function handleCreatePackage(e) {
+  e.preventDefault();
+  const payload = {
+    name: document.getElementById('newPkgName').value,
+    description: document.getElementById('newPkgDesc').value,
+    price_monthly: document.getElementById('newPkgMonthly').value,
+    price_yearly: document.getElementById('newPkgYearly').value,
+    max_users: parseInt(document.getElementById('newPkgUsers').value, 10),
+    max_invoices_per_month: parseInt(document.getElementById('newPkgInvoices').value, 10),
+    ai_processing_enabled: true,
+    ocr_enabled: true,
+  };
+  try {
+    const res = await fetch('/super-admin/api/packages/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error ? JSON.stringify(data.error) : 'Failed to create plan.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+async function handleEditPackage(e) {
+  e.preventDefault();
+  const id = document.getElementById('editPkgId').value;
+  const payload = {
+    name: document.getElementById('editPkgName').value,
+    description: document.getElementById('editPkgDesc').value,
+    price_monthly: document.getElementById('editPkgMonthly').value,
+    price_yearly: document.getElementById('editPkgYearly').value,
+    max_users: parseInt(document.getElementById('editPkgUsers').value, 10),
+    max_invoices_per_month: parseInt(document.getElementById('editPkgInvoices').value, 10),
+  };
+  try {
+    const res = await fetch(`/super-admin/api/packages/${id}/`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.reload();
+    } else {
+      alert(data.error ? JSON.stringify(data.error) : 'Failed to update plan.');
+    }
+  } catch (err) {
+    alert('An unexpected error occurred.');
+  }
+}
+
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+{% endblock %}

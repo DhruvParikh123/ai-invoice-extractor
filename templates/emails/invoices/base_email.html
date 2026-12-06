@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Notification | AI Invoice Assistant{% endblock %}</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      line-height: 1.6;
+    }
+    .email-container {
+      max-width: 600px;
+      margin: 24px auto;
+      background: #ffffff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    }
+    .email-header {
+      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+      color: #ffffff;
+      padding: 24px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: #ffffff;
+    }
+    .brand-tag {
+      font-size: 0.75rem;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 600;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .email-body {
+      padding: 32px;
+    }
+    .greeting {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #1e293b;
+    }
+    .intro-text {
+      font-size: 0.95rem;
+      color: #334155;
+      margin-bottom: 24px;
+    }
+    .info-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #edf2f7;
+      font-size: 0.9rem;
+    }
+    .info-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .info-label {
+      font-weight: 600;
+      color: #64748b;
+      min-width: 140px;
+    }
+    .info-value {
+      font-weight: 600;
+      color: #0f172a;
+      text-align: right;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-approved { background: #dcfce7; color: #166534; }
+    .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-changes { background: #ffedd5; color: #9a3412; }
+    .badge-paid { background: #e0e7ff; color: #3730a3; }
+    .badge-default { background: #f1f5f9; color: #475569; }
+    .cta-container {
+      text-align: center;
+      margin: 32px 0 16px;
+    }
+    .cta-button {
+      display: inline-block;
+      background: #4f46e5;
+      color: #ffffff !important;
+      text-decoration: none;
+      padding: 12px 28px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(79, 70, 229, 0.25);
+    }
+    .email-footer {
+      border-top: 1px solid #e2e8f0;
+      padding: 20px 32px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      background: #f8fafc;
+    }
+    .email-footer a {
+      color: #6366f1;
+      text-decoration: none;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="email-container">
+    <div class="email-header">
+      <div class="brand-title">
+        AI Invoice Assistant <span class="brand-tag">PRO</span>
+      </div>
+    </div>
+    <div class="email-body">
+      <div class="greeting">Hello {{ recipient_name }},</div>
+      {% block content %}{% endblock %}
+      {% if invoice_url %}
+      <div class="cta-container">
+        <a href="{{ invoice_url }}" class="cta-button">View Invoice</a>
+      </div>
+      {% endif %}
+    </div>
+    <div class="email-footer">
+      <p style="margin: 0 0 6px;">This is an automated notification from AI Invoice Assistant.</p>
+      <p style="margin: 0;">To update your email alerts, adjust your <a href="{{ preferences_url|default:'#' }}">Notification Preferences</a>.</p>
+    </div>
+  </div>
+</body>
+</html>

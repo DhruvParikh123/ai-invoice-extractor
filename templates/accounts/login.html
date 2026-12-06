@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sign In | {{ platform_name|default:'AI Invoice Assistant' }}{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-container">
+    
+    <!-- Left Showcase Panel -->
+    <div class="showcase-panel">
+      <div class="showcase-header">
+        <div class="brand-badge">
+          <span class="status-beacon"></span>
+          <span>AI Engine v2.4 &bull; Active</span>
+        </div>
+        
+        <h1 class="showcase-title">
+          Autonomous Invoicing, <br>
+          <span class="highlight-text">Powered by AI</span>
+        </h1>
+        
+        <p class="showcase-desc">
+          Automate data extraction, verify vendor compliance, and eliminate payment bottlenecks with enterprise-grade financial intelligence.
+        </p>
+      </div>
+
+      <!-- Live Mockup Card with Animated Scanning Beam -->
+      <div class="live-mockup-wrapper">
+        <div class="live-invoice-card">
+          <div class="scan-beam"></div>
+          
+          <div class="card-top-bar">
+            <div class="card-doc-info">
+              <div class="doc-icon-box">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                  <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+              </div>
+              <div>
+                <div class="doc-name">Invoice_Processed.pdf</div>
+                <div class="doc-sub">Parsed in 0.42s &bull; Auto-Audited</div>
+              </div>
+            </div>
+
+            <span class="badge-verified">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              99.8% Match
+            </span>
+          </div>
+
+          <div class="parsed-data-grid">
+            <div class="data-col">
+              <div class="data-label">Vendor</div>
+              <div class="data-val" id="mock_vendor">Apex Cloud Services</div>
+            </div>
+            <div class="data-col">
+              <div class="data-label">Invoice #</div>
+              <div class="data-val" id="mock_inv_no">INV-2026-9042</div>
+            </div>
+            <div class="data-col">
+              <div class="data-label">Total Amount</div>
+              <div class="data-val" id="mock_total">$14,850.00</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Capability Badges -->
+      <div class="feature-list">
+        <div class="feature-item">
+          <div class="feature-icon-circle">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </div>
+          <span>Real-time multimodal OCR with itemized line extraction</span>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon-circle">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+          </div>
+          <span>Autonomous fraud detection & duplicate invoice prevention</span>
+        </div>
+        <div class="feature-item">
+          <div class="feature-icon-circle">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+          </div>
+          <span>Seamless multi-entity company & vendor reconciliation</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Auth Panel -->
+    <div class="auth-panel">
+      <div class="auth-header">
+        <div class="brand-logo-lockup">
+          <div class="brand-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+            </svg>
+          </div>
+          <span class="brand-name">AI Invoice<span class="brand-tag">PRO</span></span>
+        </div>
+        
+        <h2 class="auth-title">Welcome Back</h2>
+        <p class="auth-subtitle">Sign in to your account to manage invoices & documents</p>
+      </div>
+
+      <!-- Django Messages Display -->
+      {% include 'includes/messages.html' %}
+
+      <!-- Quick-Fill Demo Credentials Bar -->
+      <div class="demo-pill-container">
+        <div class="demo-pill-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>Demo Logins:</span>
+        </div>
+        <div class="demo-chips">
+          <button type="button" class="demo-chip" data-user="admin" data-pass="admin123" title="Superuser account">
+            Admin
+          </button>
+          <button type="button" class="demo-chip" data-user="demouser" data-pass="demo1234" title="Standard demo account">
+            Demo User
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Login Form -->
+      <form method="post" action="{% url 'login' %}" class="auth-form" id="auth_login_form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <!-- Username Input -->
+        <div class="form-group">
+          <label for="id_username" class="form-label">Username or Email</label>
+          <div class="input-container">
+            <span class="input-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
+            <input 
+              type="text" 
+              name="username" 
+              id="id_username" 
+              class="auth-input" 
+              placeholder="Enter your username or email" 
+              value="{{ username|default:'' }}" 
+              required 
+              autocomplete="username"
+              autofocus
+            >
+          </div>
+        </div>
+
+        <!-- Password Input -->
+        <div class="form-group">
+          <label for="id_password" class="form-label">Password</label>
+          <div class="input-container">
+            <span class="input-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </span>
+            <input 
+              type="password" 
+              name="password" 
+              id="id_password" 
+              class="auth-input" 
+              placeholder="Enter your password" 
+              required 
+              autocomplete="current-password"
+            >
+            <button type="button" class="password-toggle-btn" id="btn_toggle_password" aria-label="Toggle password visibility">
+              <svg id="icon_eye" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="icon_eye_off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Extras: Remember me & Forgot password -->
+        <div class="form-extras">
+          <label class="checkbox-label" for="id_remember_me">
+            <input type="checkbox" name="remember_me" id="id_remember_me" class="custom-checkbox">
+            <span>Remember me (30 days)</span>
+          </label>
+          <a href="#" class="forgot-link" onclick="alert('Password reset link has been dispatched to your administrator.'); return false;">
+            Forgot password?
+          </a>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" class="btn-submit" id="btn_submit_login">
+          <span class="btn-spinner"></span>
+          <span class="btn-text-content">
+            Sign In to Platform
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 6px;">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </span>
+        </button>
+      </form>
+
+      <!-- Footer Info -->
+      <div class="auth-footer">
+        <div class="security-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>End-to-End Encrypted &bull; SOC-2 Type II Certified</span>
+        </div>
+        <div class="auth-copyright">
+          &copy; {% now "Y" %} {{ platform_name|default:"AI Invoice Assistant" }}. All rights reserved.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,939 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load platform_tags %}
+
+{% block title %}Company | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='company' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Company' %}
+
+    <main class="app-main-content">
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+      <div id="sectionCompany">
+        <!-- 1. PAGE HEADER -->
+        <div class="company-header-section">
+          <div>
+            <h1 class="page-title">Company</h1>
+            <p class="page-subtitle">Manage your company information, contact details, tax information, and invoice defaults.</p>
+          </div>
+        </div>
+
+        <!-- 2. ERROR / LOADING / EMPTY STATE CONTAINERS -->
+        <div id="companyLoadingState" style="display: none; padding: 48px; text-align: center; color: var(--text-muted);">
+          <div style="display: inline-block; width: 32px; height: 32px; border: 3px solid #e2e8f0; border-top-color: var(--accent-primary); border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+          <p style="margin-top: 12px; font-weight: 500;">Loading company profile...</p>
+        </div>
+
+        <div id="companyErrorState" style="display: none; padding: 36px 24px; text-align: center; background: var(--bg-card); border: 1px solid #fee2e2; border-radius: var(--radius-lg); margin-bottom: 24px;">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" style="margin: 0 auto 12px auto; display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          <h3 style="margin: 0 0 6px 0; color: #b91c1c;">Unable to load company profile</h3>
+          <p id="companyErrorMsg" style="color: var(--text-muted); font-size: 0.875rem; margin: 0 0 16px 0;">An error occurred while fetching company data.</p>
+          <button type="button" class="btn-company-primary" onclick="loadCompany()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+            <span>Retry</span>
+          </button>
+        </div>
+
+        <div id="companyEmptyState" class="company-empty-state" style="display: none;">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--text-muted); margin: 0 auto 14px auto; display: block;">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          </svg>
+          <h3 style="margin: 0 0 6px 0; font-family: var(--font-display);">Company information is not configured yet.</h3>
+          <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0 0 20px 0;">Configure your organization's legal identity, billing address, and default currency.</p>
+          <button type="button" class="btn-company-primary" id="btnSetupCompany" onclick="openEditCompanyModal(true)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            <span>Set Up Company</span>
+          </button>
+        </div>
+
+        <!-- 3. MAIN COMPANY CONTENT AREA -->
+        <div id="companyMainContent">
+          <!-- A. COMPANY PROFILE HEADER CARD -->
+          <div class="company-profile-card">
+            <div class="company-profile-main">
+              <div class="company-profile-logo" id="companyLogoWrapper">
+                <div class="company-logo-placeholder" id="companyLogoPlaceholder">
+                  <span id="companyInitials">CO</span>
+                </div>
+                <img src="" class="company-logo-img" id="companyLogoImg" alt="Company Logo" style="display: none;">
+              </div>
+
+              <div class="company-profile-details">
+                <h2 class="company-profile-name" id="displayCompanyName">—</h2>
+                <div class="company-profile-meta">
+                  <span class="company-profile-legal" id="displayLegalName">—</span>
+                  <span class="badge-company-status status-active" id="displayCompanyStatusBadge">
+                    <span class="status-dot"></span>
+                    <span id="displayCompanyStatusText">Active</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="company-profile-actions">
+              <button type="button" class="btn-company-primary" id="btnEditCompany" onclick="openEditCompanyModal()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                <span>Edit Company</span>
+              </button>
+              <button type="button" class="btn-company-secondary" id="btnToggleStatusAction" onclick="promptToggleCompanyStatus()" style="display: none;">
+                <span id="btnToggleStatusText">Deactivate Company</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- B. TWO-COLUMN INFORMATION CARDS -->
+          <div class="company-grid-2">
+            <!-- 1. Company Information -->
+            <div class="company-card">
+              <div class="company-card-header">
+                <h3>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                  <span>Company Information</span>
+                </h3>
+              </div>
+              <div class="company-card-body">
+                <div class="company-info-row">
+                  <span class="company-info-label">Company Name</span>
+                  <span class="company-info-val" id="infoCompanyName">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Legal Entity Name</span>
+                  <span class="company-info-val" id="infoLegalName">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Tax ID / EIN / VAT</span>
+                  <span class="company-info-val" id="infoTaxId">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Default Currency</span>
+                  <span class="company-info-val" id="infoDefaultCurrencyWrap">
+                    <span class="company-currency-pill" id="infoDefaultCurrency">USD</span>
+                  </span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Company Status</span>
+                  <span class="company-info-val" id="infoCompanyStatus">Active</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Organization ID</span>
+                  <span class="company-info-val" style="font-family: monospace; font-size: 0.8rem; color: var(--text-muted);" id="infoCompanyId">#—</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Contact & Location Information -->
+            <div class="company-card">
+              <div class="company-card-header">
+                <h3>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                  <span>Contact Information</span>
+                </h3>
+              </div>
+              <div class="company-card-body">
+                <div class="company-info-row">
+                  <span class="company-info-label">Email Address</span>
+                  <span class="company-info-val" id="infoEmail">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Phone Number</span>
+                  <span class="company-info-val" id="infoPhone">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Website</span>
+                  <span class="company-info-val" id="infoWebsite">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Street Address</span>
+                  <span class="company-info-val" id="infoAddress">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">City, State</span>
+                  <span class="company-info-val" id="infoCityState">—</span>
+                </div>
+                <div class="company-info-row">
+                  <span class="company-info-label">Postal / Country</span>
+                  <span class="company-info-val" id="infoPostalCountry">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- C. FINANCIAL SUMMARY (READ-ONLY REAL DATA) -->
+          <div class="company-section-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            <span>Financial Overview</span>
+          </div>
+
+          <div class="company-kpi-grid">
+            <div class="company-kpi-card">
+              <span class="kpi-label">Total Invoices</span>
+              <span class="kpi-val" id="kpiTotalInvoices">0</span>
+              <span class="kpi-sub">Lifetime invoices</span>
+            </div>
+            <div class="company-kpi-card">
+              <span class="kpi-label">Total Amount</span>
+              <span class="kpi-val" id="kpiTotalAmount" style="color: #4338ca;">{{ default_currency|currency_symbol }}0.00</span>
+              <span class="kpi-sub">Total invoiced spend</span>
+            </div>
+            <div class="company-kpi-card">
+              <span class="kpi-label">Paid Amount</span>
+              <span class="kpi-val" id="kpiPaidAmount" style="color: #047857;">{{ default_currency|currency_symbol }}0.00</span>
+              <span class="kpi-sub">Completed disbursements</span>
+            </div>
+            <div class="company-kpi-card">
+              <span class="kpi-label">Outstanding</span>
+              <span class="kpi-val" id="kpiOutstandingAmount" style="color: #b45309;">{{ default_currency|currency_symbol }}0.00</span>
+              <span class="kpi-sub">Awaiting payment</span>
+            </div>
+            <div class="company-kpi-card">
+              <span class="kpi-label">Overdue</span>
+              <span class="kpi-val" id="kpiOverdueAmount" style="color: #b91c1c;">{{ default_currency|currency_symbol }}0.00</span>
+              <span class="kpi-sub">Past payment due date</span>
+            </div>
+          </div>
+
+          <!-- D. COMPANY ACTIVITY & OPERATIONS OVERVIEW -->
+          <div class="company-section-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            <span>Company Activity</span>
+          </div>
+
+          <div class="company-activity-grid">
+            <!-- 1. Total Vendors -->
+            <a href="{% url 'vendors_page' %}" class="company-activity-card" title="View Vendors">
+              <div class="activity-info">
+                <span class="activity-label">Total Vendors</span>
+                <span class="activity-val" id="kpiTotalVendors">0</span>
+                <span style="font-size: 0.75rem; color: var(--accent-primary); font-weight: 600; margin-top: 4px;">Manage suppliers &rarr;</span>
+              </div>
+              <div class="activity-icon-badge" style="background: #e0e7ff; color: #4338ca;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              </div>
+            </a>
+
+            <!-- 2. Total Documents -->
+            <a href="{% url 'documents_page' %}" class="company-activity-card" title="View Documents">
+              <div class="activity-info">
+                <span class="activity-label">Total Documents</span>
+                <span class="activity-val" id="kpiTotalDocuments">0</span>
+                <span style="font-size: 0.75rem; color: #0284c7; font-weight: 600; margin-top: 4px;">Browse documents &rarr;</span>
+              </div>
+              <div class="activity-icon-badge" style="background: #e0f2fe; color: #0284c7;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+              </div>
+            </a>
+
+            <!-- 3. Pending Approvals -->
+            <a href="{% url 'invoices_page' %}" class="company-activity-card" title="View Pending Invoices">
+              <div class="activity-info">
+                <span class="activity-label">Pending Approvals</span>
+                <span class="activity-val" id="kpiPendingApprovals">0</span>
+                <span style="font-size: 0.75rem; color: #b45309; font-weight: 600; margin-top: 4px;">Review pending invoices &rarr;</span>
+              </div>
+              <div class="activity-icon-badge" style="background: #fef3c7; color: #b45309;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ==========================================
+     EDIT / SETUP COMPANY MODAL
+     ========================================== -->
+<div class="vendor-modal-backdrop" id="editCompanyBackdrop" onclick="handleEditCompanyBackdropClick(event)">
+  <form id="editCompanyForm" class="vendor-modal" onsubmit="handleCompanyFormSubmit(event)" onclick="event.stopPropagation()">
+    <div class="vendor-modal-header">
+      <h3 id="editCompanyModalTitle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+        <span id="editCompanyModalTitleText">Edit Company</span>
+      </h3>
+      <button type="button" class="btn-modal-close" onclick="closeEditCompanyModal()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="vendor-modal-body">
+      <!-- 1. Basic Information -->
+      <div class="form-section-title">Basic Information</div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formCompanyName" class="vendor-form-label">
+            <span>Company Name</span> <span style="color: #ef4444;">*</span>
+          </label>
+          <input type="text" id="formCompanyName" class="vendor-form-input" required placeholder="e.g. Apex Global Technologies Inc.">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formLegalName" class="vendor-form-label">
+            <span>Legal Entity Name</span>
+          </label>
+          <input type="text" id="formLegalName" class="vendor-form-input" placeholder="Official registered entity name">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formTaxId" class="vendor-form-label">
+            <span>Tax ID / EIN / VAT / GSTIN</span>
+          </label>
+          <input type="text" id="formTaxId" class="vendor-form-input" placeholder="e.g. US-82-9918231">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formDefaultCurrency" class="vendor-form-label">
+            <span>Default Currency</span> <span style="color: #ef4444;">*</span>
+          </label>
+          <select id="formDefaultCurrency" class="vendor-form-input" style="cursor: pointer;">
+            <!-- Populated dynamically via JS -->
+          </select>
+          <span style="font-size: 0.725rem; color: var(--text-muted); margin-top: 2px;">
+            Applies to future invoices. Historical invoices keep their original currency.
+          </span>
+        </div>
+      </div>
+
+      <!-- 2. Contact & Online Presence -->
+      <div class="form-section-title">Contact Information</div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formEmail" class="vendor-form-label">
+            <span>Billing / Corporate Email</span>
+          </label>
+          <input type="email" id="formEmail" class="vendor-form-input" placeholder="billing@company.com">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formPhone" class="vendor-form-label">
+            <span>Phone Number</span>
+          </label>
+          <input type="text" id="formPhone" class="vendor-form-input" placeholder="+1 (555) 000-0000">
+        </div>
+      </div>
+      <div class="vendor-form-group">
+        <label for="formWebsite" class="vendor-form-label">
+          <span>Website URL</span>
+        </label>
+        <input type="url" id="formWebsite" class="vendor-form-input" placeholder="https://www.company.com">
+      </div>
+
+      <!-- 3. Address -->
+      <div class="form-section-title">Address &amp; Location</div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formAddress1" class="vendor-form-label">
+            <span>Address Line 1</span>
+          </label>
+          <input type="text" id="formAddress1" class="vendor-form-input" placeholder="Street address, P.O. Box">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formAddress2" class="vendor-form-label">
+            <span>Address Line 2</span>
+          </label>
+          <input type="text" id="formAddress2" class="vendor-form-input" placeholder="Suite, unit, building, floor">
+        </div>
+      </div>
+
+      <div class="form-grid-3">
+        <div class="vendor-form-group">
+          <label for="formCity" class="vendor-form-label">
+            <span>City</span>
+          </label>
+          <input type="text" id="formCity" class="vendor-form-input" placeholder="City">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formState" class="vendor-form-label">
+            <span>State / Region</span>
+          </label>
+          <input type="text" id="formState" class="vendor-form-input" placeholder="State or Province">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formPostalCode" class="vendor-form-label">
+            <span>Postal / Zip Code</span>
+          </label>
+          <input type="text" id="formPostalCode" class="vendor-form-input" placeholder="Postal code">
+        </div>
+      </div>
+
+      <div class="vendor-form-group">
+        <label for="formCountry" class="vendor-form-label">
+          <span>Country</span>
+        </label>
+        <input type="text" id="formCountry" class="vendor-form-input" placeholder="United States">
+      </div>
+
+      <!-- 4. Company Logo Management -->
+      <div class="form-section-title">Company Logo</div>
+      <div class="logo-upload-container">
+        <div class="logo-modal-preview" id="modalLogoPreviewBox">
+          <img id="modalLogoPreviewImg" src="" alt="Logo Preview" style="display: none;">
+          <span id="modalLogoPlaceholderText" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">No Logo</span>
+        </div>
+        <div class="logo-upload-controls">
+          <label class="btn-company-secondary" style="align-self: flex-start; cursor: pointer; font-size: 0.8rem; padding: 6px 12px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            <span id="btnUploadLogoLabel">Upload Logo</span>
+            <input type="file" id="formLogoFile" accept="image/png, image/jpeg, image/svg+xml, image/webp" style="display: none;" onchange="handleLogoFileInputChange(event)">
+          </label>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button type="button" id="btnRemoveLogo" class="btn-vendors-reset" style="padding: 4px 8px; font-size: 0.75rem; color: #ef4444; display: none;" onclick="removeCompanyLogo()">
+              &times; Remove Logo
+            </button>
+            <span id="logoFileNameText" style="font-size: 0.75rem; color: var(--text-muted);">Max 5MB (PNG, JPG, SVG, WebP)</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="editCompanyError" style="display: none; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: var(--radius-sm); font-size: 0.825rem;"></div>
+    </div>
+
+    <div class="vendor-modal-footer">
+      <button type="button" class="btn-vendors-reset" onclick="closeEditCompanyModal()">Cancel</button>
+      <button type="submit" class="btn-company-primary" id="btnSaveCompanySubmit">
+        <span id="btnSaveCompanyText">Save Changes</span>
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- ==========================================
+     COMPANY STATUS CONFIRMATION MODAL
+     ========================================== -->
+<div class="vendor-modal-backdrop" id="toggleStatusBackdrop" onclick="handleToggleStatusBackdropClick(event)">
+  <div class="vendor-modal" style="max-width: 460px;" onclick="event.stopPropagation()">
+    <div class="vendor-modal-header" id="toggleStatusModalHeader" style="border-bottom-color: #fee2e2; background: #fff5f5;">
+      <h3 id="toggleStatusModalTitle" style="color: #b91c1c;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <span id="toggleStatusTitleText">Deactivate Company</span>
+      </h3>
+      <button type="button" class="btn-modal-close" onclick="closeToggleStatusModal()">&times;</button>
+    </div>
+    <div class="vendor-modal-body" style="gap: 14px; font-size: 0.875rem; color: var(--text-secondary);">
+      <p id="toggleStatusPromptText">Are you sure you want to deactivate this company organization?</p>
+      <div style="background: #f8fafc; border-left: 3px solid #6366f1; padding: 12px 14px; border-radius: 4px; font-size: 0.825rem; color: var(--text-muted); line-height: 1.45;">
+        <strong>Safety &amp; Compliance Guarantee:</strong>
+        All historical invoices, payment records, tax filings, vendors, and audit documents remain permanently preserved and accessible. No data is deleted.
+      </div>
+    </div>
+    <div class="vendor-modal-footer">
+      <button type="button" class="btn-vendors-reset" onclick="closeToggleStatusModal()">Cancel</button>
+      <button type="button" class="btn-company-primary" id="btnConfirmToggleStatus" style="background: #ef4444;" onclick="executeToggleCompanyStatus()">
+        Confirm Deactivation
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // COMPANY MANAGEMENT JAVASCRIPT CONTROLLER
+  // ==========================================
+  let currentCompany = null;
+  let selectedLogoFile = null;
+  let flagRemoveLogo = false;
+
+  // Currency Formatter
+  function formatCurrency(val, currency) {
+    if (val === null || val === undefined || isNaN(val)) val = 0;
+    const num = Number(val);
+    const curr = currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD';
+    const symMap = { 'USD': '$', 'EUR': '€', 'GBP': '£', 'INR': '₹', 'CAD': 'CA$', 'AUD': 'A$', 'JPY': '¥', 'CHF': 'CHF ' };
+    const sym = symMap[curr] || (curr ? (curr + ' ') : '$');
+    return `${sym}${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function getCsrfToken() {
+    const cookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+    return cookie ? cookie.split('=')[1] : '';
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  // 1. Fetch & Populate Company Data
+  async function loadCompany() {
+    const loadingEl = document.getElementById('companyLoadingState');
+    const errorEl = document.getElementById('companyErrorState');
+    const emptyEl = document.getElementById('companyEmptyState');
+    const mainEl = document.getElementById('companyMainContent');
+
+    loadingEl.style.display = 'block';
+    errorEl.style.display = 'none';
+    emptyEl.style.display = 'none';
+    mainEl.style.display = 'none';
+
+    try {
+      const response = await fetch('/api/company/');
+      if (!response.ok) {
+        throw new Error(`Failed to load company profile (HTTP ${response.status})`);
+      }
+      const data = await response.json();
+      loadingEl.style.display = 'none';
+
+      // If no company configured yet
+      if (!data || data.company === null || !data.id) {
+        emptyEl.style.display = 'block';
+        const setupBtn = document.getElementById('btnSetupCompany');
+        if (setupBtn) {
+          setupBtn.style.display = (data && data.can_setup) ? 'inline-flex' : 'none';
+        }
+        return;
+      }
+
+      currentCompany = data;
+      renderCompanyProfile(data);
+      mainEl.style.display = 'block';
+    } catch (err) {
+      console.error(err);
+      loadingEl.style.display = 'none';
+      document.getElementById('companyErrorMsg').textContent = err.message || 'Error communicating with server.';
+      errorEl.style.display = 'block';
+    }
+  }
+
+  // 2. Render Profile & Cards
+  function renderCompanyProfile(c) {
+    // A. Profile Header
+    document.getElementById('displayCompanyName').textContent = c.name || 'Unnamed Company';
+    document.getElementById('displayLegalName').textContent = c.legal_name || c.name || 'No legal entity registered';
+
+    // Status Badge
+    const statusBadge = document.getElementById('displayCompanyStatusBadge');
+    const statusText = document.getElementById('displayCompanyStatusText');
+    const toggleBtn = document.getElementById('btnToggleStatusAction');
+    const toggleBtnText = document.getElementById('btnToggleStatusText');
+
+    if (c.is_active) {
+      statusBadge.className = 'badge-company-status status-active';
+      statusText.textContent = 'Active';
+      if (toggleBtnText) toggleBtnText.textContent = 'Deactivate Company';
+    } else {
+      statusBadge.className = 'badge-company-status status-inactive';
+      statusText.textContent = 'Inactive';
+      if (toggleBtnText) toggleBtnText.textContent = 'Reactivate Company';
+    }
+
+    // Permissions check for actions
+    const perms = c.user_permissions || {};
+    const editBtn = document.getElementById('btnEditCompany');
+    if (editBtn) {
+      editBtn.style.display = perms.can_edit ? 'inline-flex' : 'none';
+    }
+    if (toggleBtn) {
+      toggleBtn.style.display = perms.can_toggle_status ? 'inline-flex' : 'none';
+    }
+
+    // Logo / Initials
+    const logoImg = document.getElementById('companyLogoImg');
+    const placeholder = document.getElementById('companyLogoPlaceholder');
+    const initialsEl = document.getElementById('companyInitials');
+
+    if (c.logo_url) {
+      logoImg.src = c.logo_url;
+      logoImg.style.display = 'block';
+      placeholder.style.display = 'none';
+    } else {
+      logoImg.style.display = 'none';
+      placeholder.style.display = 'flex';
+      const words = (c.name || 'CO').trim().split(/\s+/);
+      const initials = words.length > 1
+        ? (words[0][0] + words[1][0]).toUpperCase()
+        : words[0].slice(0, 2).toUpperCase();
+      initialsEl.textContent = initials;
+    }
+
+    // B. Company Information Card
+    document.getElementById('infoCompanyName').textContent = c.name || '—';
+    document.getElementById('infoLegalName').textContent = c.legal_name || '—';
+    document.getElementById('infoTaxId').textContent = c.tax_id || '—';
+    document.getElementById('infoDefaultCurrency').textContent = `${c.default_currency || 'USD'}`;
+    document.getElementById('infoCompanyStatus').textContent = c.is_active ? 'Active (Operational)' : 'Inactive (Suspended)';
+    document.getElementById('infoCompanyId').textContent = `#ORG-${String(c.id).padStart(4, '0')}`;
+
+    // C. Contact Information Card
+    document.getElementById('infoEmail').textContent = c.email || '—';
+    document.getElementById('infoPhone').textContent = c.phone || '—';
+
+    const websiteEl = document.getElementById('infoWebsite');
+    if (c.website) {
+      websiteEl.innerHTML = `<a href="${escapeHtml(c.website)}" target="_blank" style="color: var(--accent-primary); text-decoration: none;">${escapeHtml(c.website)}</a>`;
+    } else {
+      websiteEl.textContent = '—';
+    }
+
+    // Address construction
+    const addrParts = [c.address_line1, c.address_line2].filter(Boolean);
+    document.getElementById('infoAddress').textContent = addrParts.length ? addrParts.join(', ') : '—';
+
+    const cityStateParts = [c.city, c.state].filter(Boolean);
+    document.getElementById('infoCityState').textContent = cityStateParts.length ? cityStateParts.join(', ') : '—';
+
+    const postCountryParts = [c.postal_code, c.country].filter(Boolean);
+    document.getElementById('infoPostalCountry').textContent = postCountryParts.length ? postCountryParts.join(', ') : '—';
+
+    // D. Financial Overview
+    const fin = c.financial_summary || {};
+    const curr = fin.currency || c.default_currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD';
+    document.getElementById('kpiTotalInvoices').textContent = fin.total_invoices || 0;
+    document.getElementById('kpiTotalAmount').textContent = formatCurrency(fin.total_amount, curr);
+    document.getElementById('kpiPaidAmount').textContent = formatCurrency(fin.paid_amount, curr);
+    document.getElementById('kpiOutstandingAmount').textContent = formatCurrency(fin.outstanding_amount, curr);
+    document.getElementById('kpiOverdueAmount').textContent = formatCurrency(fin.overdue_amount, curr);
+
+    // E. Activity Overview
+    const act = c.activity_overview || {};
+    document.getElementById('kpiTotalVendors').textContent = act.total_vendors || 0;
+    document.getElementById('kpiTotalDocuments').textContent = act.total_documents || 0;
+    document.getElementById('kpiPendingApprovals').textContent = act.pending_approvals || 0;
+  }
+
+  // 3. Edit / Setup Modal Handlers
+  function openEditCompanyModal(isSetup = false) {
+    const backdrop = document.getElementById('editCompanyBackdrop');
+    const form = document.getElementById('editCompanyForm');
+    const errBox = document.getElementById('editCompanyError');
+    errBox.style.display = 'none';
+
+    selectedLogoFile = null;
+    flagRemoveLogo = false;
+
+    // Reset logo file input
+    document.getElementById('formLogoFile').value = '';
+    document.getElementById('logoFileNameText').textContent = 'Max 5MB (PNG, JPG, SVG, WebP)';
+    document.getElementById('btnUploadLogoLabel').textContent = 'Upload Logo';
+
+    // Populate currencies selector
+    const currSelect = document.getElementById('formDefaultCurrency');
+    currSelect.innerHTML = '';
+    const currencyList = (currentCompany && currentCompany.supported_currencies) || [
+      { code: 'USD', name: 'USD - US Dollar ($)' },
+      { code: 'EUR', name: 'EUR - Euro (€)' },
+      { code: 'GBP', name: 'GBP - British Pound (£)' },
+      { code: 'INR', name: 'INR - Indian Rupee (₹)' },
+      { code: 'CAD', name: 'CAD - Canadian Dollar (CA$)' },
+      { code: 'AUD', name: 'AUD - Australian Dollar (A$)' }
+    ];
+
+    currencyList.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.code;
+      opt.textContent = item.name;
+      currSelect.appendChild(opt);
+    });
+
+    const c = currentCompany || {};
+
+    if (isSetup || !c.id) {
+      document.getElementById('editCompanyModalTitleText').textContent = 'Set Up Company Profile';
+      document.getElementById('btnSaveCompanyText').textContent = 'Create Company';
+      form.reset();
+      currSelect.value = 'USD';
+      updateModalLogoPreview('', '');
+    } else {
+      document.getElementById('editCompanyModalTitleText').textContent = `Edit Company: ${c.name || ''}`;
+      document.getElementById('btnSaveCompanyText').textContent = 'Save Changes';
+
+      document.getElementById('formCompanyName').value = c.name || '';
+      document.getElementById('formLegalName').value = c.legal_name || '';
+      document.getElementById('formTaxId').value = c.tax_id || '';
+      document.getElementById('formDefaultCurrency').value = c.default_currency || 'USD';
+      document.getElementById('formEmail').value = c.email || '';
+      document.getElementById('formPhone').value = c.phone || '';
+      document.getElementById('formWebsite').value = c.website || '';
+      document.getElementById('formAddress1').value = c.address_line1 || '';
+      document.getElementById('formAddress2').value = c.address_line2 || '';
+      document.getElementById('formCity').value = c.city || '';
+      document.getElementById('formState').value = c.state || '';
+      document.getElementById('formPostalCode').value = c.postal_code || '';
+      document.getElementById('formCountry').value = c.country || 'United States';
+
+      updateModalLogoPreview(c.logo_url, c.name);
+    }
+
+    const modalBody = document.querySelector('#editCompanyForm .vendor-modal-body');
+    if (modalBody) modalBody.scrollTop = 0;
+
+    backdrop.classList.add('active');
+  }
+
+  function closeEditCompanyModal() {
+    document.getElementById('editCompanyBackdrop').classList.remove('active');
+  }
+
+  function handleEditCompanyBackdropClick(e) {
+    if (e.target.id === 'editCompanyBackdrop') closeEditCompanyModal();
+  }
+
+  // 4. Logo Upload & Preview Controller
+  function updateModalLogoPreview(url, name) {
+    const previewImg = document.getElementById('modalLogoPreviewImg');
+    const placeholderText = document.getElementById('modalLogoPlaceholderText');
+    const removeBtn = document.getElementById('btnRemoveLogo');
+
+    if (url) {
+      previewImg.src = url;
+      previewImg.style.display = 'block';
+      placeholderText.style.display = 'none';
+      removeBtn.style.display = 'inline-block';
+    } else {
+      previewImg.src = '';
+      previewImg.style.display = 'none';
+      placeholderText.style.display = 'block';
+      placeholderText.textContent = name ? name.slice(0, 2).toUpperCase() : 'No Logo';
+      removeBtn.style.display = 'none';
+    }
+  }
+
+  function handleLogoFileInputChange(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Logo file exceeds 5MB size limit.');
+      e.target.value = '';
+      return;
+    }
+
+    selectedLogoFile = file;
+    flagRemoveLogo = false;
+
+    document.getElementById('logoFileNameText').textContent = file.name;
+    document.getElementById('btnUploadLogoLabel').textContent = 'Change Logo';
+    document.getElementById('btnRemoveLogo').style.display = 'inline-block';
+
+    // Live preview
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      updateModalLogoPreview(event.target.result, '');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeCompanyLogo() {
+    selectedLogoFile = null;
+    flagRemoveLogo = true;
+    document.getElementById('formLogoFile').value = '';
+    document.getElementById('logoFileNameText').textContent = 'Logo marked for removal';
+    document.getElementById('btnUploadLogoLabel').textContent = 'Upload Logo';
+    updateModalLogoPreview('', document.getElementById('formCompanyName').value);
+  }
+
+  // 5. Submit Company Updates
+  async function handleCompanyFormSubmit(e) {
+    e.preventDefault();
+    const submitBtn = document.getElementById('btnSaveCompanySubmit');
+    const errBox = document.getElementById('editCompanyError');
+    errBox.style.display = 'none';
+    errBox.innerHTML = '';
+    submitBtn.disabled = true;
+
+    const isSetup = !currentCompany || !currentCompany.id;
+    const url = '/api/company/';
+    const method = isSetup ? 'POST' : 'PATCH';
+
+    const nameVal = document.getElementById('formCompanyName').value.trim();
+    let emailVal = document.getElementById('formEmail').value.trim();
+    let websiteVal = document.getElementById('formWebsite').value.trim();
+
+    // Auto-prefix https:// if user provided website without protocol
+    if (websiteVal && !/^https?:\/\//i.test(websiteVal)) {
+      websiteVal = 'https://' + websiteVal;
+    }
+
+    // Client-side email validation if user entered something
+    if (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+      errBox.innerHTML = '<strong>Email Format Error:</strong> Please enter a valid email address (e.g. <code>info@company.com</code>) or leave it blank.';
+      errBox.style.display = 'block';
+      submitBtn.disabled = false;
+      document.getElementById('formEmail').focus();
+      return;
+    }
+
+    const payload = {
+      name: nameVal,
+      legal_name: document.getElementById('formLegalName').value.trim(),
+      tax_id: document.getElementById('formTaxId').value.trim(),
+      default_currency: document.getElementById('formDefaultCurrency').value,
+      email: emailVal,
+      phone: document.getElementById('formPhone').value.trim(),
+      website: websiteVal,
+      address_line1: document.getElementById('formAddress1').value.trim(),
+      address_line2: document.getElementById('formAddress2').value.trim(),
+      city: document.getElementById('formCity').value.trim(),
+      state: document.getElementById('formState').value.trim(),
+      postal_code: document.getElementById('formPostalCode').value.trim(),
+      country: document.getElementById('formCountry').value.trim(),
+    };
+
+    try {
+      // Step A: Save Company text fields
+      const response = await fetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        let msg = 'Failed to save company information.';
+        if (errJson && typeof errJson === 'object') {
+          if (errJson.detail) {
+            msg = escapeHtml(errJson.detail);
+          } else if (errJson.error) {
+            msg = escapeHtml(errJson.error);
+          } else {
+            const fieldMsgs = [];
+            for (const [key, val] of Object.entries(errJson)) {
+              const fieldName = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+              const fieldError = Array.isArray(val) ? val.join(' ') : String(val);
+              fieldMsgs.push(`<strong>${escapeHtml(fieldName)}:</strong> ${escapeHtml(fieldError)}`);
+            }
+            if (fieldMsgs.length > 0) {
+              msg = fieldMsgs.join('<br>');
+            }
+          }
+        }
+        const customErr = new Error(msg);
+        customErr.isHtml = true;
+        throw customErr;
+      }
+
+      const savedCompany = await response.json();
+
+      // Step B: Handle Logo Upload if a new file was chosen
+      if (selectedLogoFile) {
+        const formData = new FormData();
+        formData.append('logo', selectedLogoFile);
+        const logoResp = await fetch('/api/company/logo/', {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCsrfToken(),
+          },
+          body: formData,
+        });
+        if (!logoResp.ok) {
+          console.warn('Company details saved, but logo upload had an issue.');
+        }
+      } else if (flagRemoveLogo) {
+        // Handle logo removal
+        await fetch('/api/company/logo/', {
+          method: 'DELETE',
+          headers: {
+            'X-CSRFToken': getCsrfToken(),
+          },
+        });
+      }
+
+      closeEditCompanyModal();
+      if (typeof showToast === 'function') {
+        showToast(isSetup ? 'Company created successfully!' : 'Company profile updated successfully!', true);
+      }
+      loadCompany();
+    } catch (err) {
+      if (err.isHtml) {
+        errBox.innerHTML = err.message;
+      } else {
+        errBox.textContent = err.message || 'Error saving company. Please verify fields.';
+      }
+      errBox.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }
+
+  // 6. Status Toggle Confirmation Handlers
+  function promptToggleCompanyStatus() {
+    if (!currentCompany) return;
+    const isAct = currentCompany.is_active;
+    const header = document.getElementById('toggleStatusModalHeader');
+    const titleText = document.getElementById('toggleStatusTitleText');
+    const promptText = document.getElementById('toggleStatusPromptText');
+    const confirmBtn = document.getElementById('btnConfirmToggleStatus');
+
+    if (isAct) {
+      header.style.background = '#fff5f5';
+      header.style.borderBottomColor = '#fee2e2';
+      titleText.style.color = '#b91c1c';
+      titleText.textContent = 'Deactivate Company';
+      promptText.innerHTML = `Are you sure you want to deactivate <strong>${escapeHtml(currentCompany.name)}</strong>? Operational intake will be suspended.`;
+      confirmBtn.style.background = '#ef4444';
+      confirmBtn.textContent = 'Confirm Deactivation';
+    } else {
+      header.style.background = '#ecfdf5';
+      header.style.borderBottomColor = '#a7f3d0';
+      titleText.style.color = '#065f46';
+      titleText.textContent = 'Reactivate Company';
+      promptText.innerHTML = `Are you sure you want to reactivate <strong>${escapeHtml(currentCompany.name)}</strong>? Full invoice management access will resume.`;
+      confirmBtn.style.background = '#10b981';
+      confirmBtn.textContent = 'Reactivate Company';
+    }
+
+    document.getElementById('toggleStatusBackdrop').classList.add('active');
+  }
+
+  function closeToggleStatusModal() {
+    document.getElementById('toggleStatusBackdrop').classList.remove('active');
+  }
+
+  function handleToggleStatusBackdropClick(e) {
+    if (e.target.id === 'toggleStatusBackdrop') closeToggleStatusModal();
+  }
+
+  async function executeToggleCompanyStatus() {
+    const btn = document.getElementById('btnConfirmToggleStatus');
+    btn.disabled = true;
+
+    try {
+      const response = await fetch('/api/company/toggle-status/', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+      });
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.detail || errJson.error || 'Failed to update company status.');
+      }
+
+      const resData = await response.json();
+      closeToggleStatusModal();
+      if (typeof showToast === 'function') {
+        showToast(resData.message || 'Company status updated.', true);
+      }
+      loadCompany();
+    } catch (err) {
+      alert(err.message || 'Error toggling status.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Initialize on page load
+  document.addEventListener('DOMContentLoaded', () => {
+    loadCompany();
+  });
+</script>
+{% endblock %}

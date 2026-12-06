@@ -1,0 +1,420 @@
+{% extends 'super_admin/base.html' %}
+{% load static %}
+
+{% block title %}Background Jobs | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- 1. HERO HEADER -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Background Processing Jobs</span>
+          <span class="platform-brand-badge">{{ total_jobs }} Jobs</span>
+        </h1>
+        <p>
+          Monitor asynchronous OCR extraction, Gemini AI parsing, document ingestion workers, retry attempts, and pipeline execution across all tenants.
+        </p>
+      </div>
+      <div>
+        <button type="button" onclick="location.reload();" class="btn-platform-secondary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          Refresh Queue
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. QUEUE SUMMARY COUNTERS (KPI CARDS) -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px;">
+    <div class="platform-kpi-card" onclick="location.href='?status=all'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #6d28d9;">
+      <span class="platform-kpi-label">Total Jobs</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px;">{{ total_jobs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">All background tasks</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?status=completed'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #10b981;">
+      <span class="platform-kpi-label">Completed</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #047857;">{{ completed_jobs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Successfully processed</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?status=processing'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #2563eb;">
+      <span class="platform-kpi-label">Processing</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #1d4ed8;">{{ processing_jobs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Active in pipeline</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?status=failed'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #ef4444;">
+      <span class="platform-kpi-label">Failed Tasks</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #b91c1c;">{{ failed_jobs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Requires inspection &rarr;</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?status=uploaded'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #64748b;">
+      <span class="platform-kpi-label">Queued / Staged</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #475569;">{{ uploaded_jobs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Awaiting worker pickup</div>
+    </div>
+  </div>
+
+  <!-- 3. BROKER & WORKER TELEMETRY BANNER -->
+  <div class="platform-panel" style="padding: 14px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 0.84rem;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span class="health-status-dot {{ celery_health.status_code|default:'healthy' }}"></span>
+      <span style="font-weight: 700; color: var(--text-primary);">Celery Queue Engine:</span>
+      <span style="color: var(--text-secondary);">{{ celery_health.summary|default:'Active Queue Daemon' }}</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 14px; font-size: 0.8rem; color: var(--text-muted);">
+      <span>Broker Status: <strong style="color: var(--text-secondary);">{{ redis_health.summary|default:'Ready' }}</strong></span>
+      <span>•</span>
+      <span>Concurrency Mode: <strong style="color: var(--text-secondary);">{{ celery_health.details_dict.Workers|default:'Event Loop' }}</strong></span>
+    </div>
+  </div>
+
+  <!-- 4. FILTER & SEARCH TOOLBAR -->
+  <div class="platform-panel" style="padding: 16px 20px; margin-bottom: 20px;">
+    <form method="get" class="platform-toolbar" style="margin-bottom: 0;">
+      <div class="platform-filter-group">
+        <!-- Search Box -->
+        <div class="platform-search-box">
+          <svg class="platform-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" name="search" value="{{ search_query }}" placeholder="Search file, task, or company...">
+        </div>
+
+        <!-- Status Filter -->
+        <select name="status" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed ({{ failed_jobs }})</option>
+          <option value="processing" {% if status_filter == 'processing' %}selected{% endif %}>Processing ({{ processing_jobs }})</option>
+          <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed ({{ completed_jobs }})</option>
+          <option value="uploaded" {% if status_filter == 'uploaded' %}selected{% endif %}>Queued / Staged ({{ uploaded_jobs }})</option>
+        </select>
+
+        <button type="submit" class="btn-platform-secondary">Filter</button>
+        {% if search_query or status_filter %}
+        <a href="{% url 'super_admin:jobs' %}" class="btn-platform-secondary" style="color: #dc2626;">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- 5. JOBS TABLE PANEL -->
+  <div class="platform-panel" style="padding: 0; overflow: hidden; margin-bottom: 24px;">
+    <div class="table-responsive platform-table-wrap" style="overflow-x: auto;">
+      <table class="platform-table">
+        <thead>
+          <tr>
+            <th>Task / Document</th>
+            <th>Company</th>
+            <th>Status</th>
+            <th>Queued / Created</th>
+            <th>Completed</th>
+            <th style="text-align: right;">Duration</th>
+            <th style="text-align: center;">Retries</th>
+            <th>Error / Summary</th>
+            <th style="text-align: right; padding-right: 20px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for job in jobs %}
+          <tr>
+            <td>
+              <div style="font-weight: 700; color: var(--text-primary); font-size: 0.92rem; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ job.document_name }}">
+                {{ job.document_name }}
+              </div>
+              <div style="font-size: 0.74rem; color: var(--text-muted); font-family: monospace;">
+                Doc #{{ job.document_id }}{% if job.invoice_number %} &bull; Inv: {{ job.invoice_number }}{% endif %}
+              </div>
+            </td>
+            <td>
+              <span class="platform-company-pill">
+                {{ job.company_name }}
+              </span>
+            </td>
+            <td>
+              {% if job.status == 'completed' %}
+                <span class="badge-sub badge-sub-active">Completed</span>
+              {% elif job.status == 'processing' %}
+                <span class="badge-sub badge-sub-trial">Processing</span>
+              {% elif job.status == 'failed' %}
+                <span class="badge-sub badge-sub-expired">Failed</span>
+              {% else %}
+                <span class="badge-sub badge-sub-suspended">Queued</span>
+              {% endif %}
+            </td>
+            <td style="font-size: 0.82rem; color: var(--text-secondary); white-space: nowrap;">
+              {{ job.created_at|default:'—' }}
+            </td>
+            <td style="font-size: 0.82rem; color: var(--text-secondary); white-space: nowrap;">
+              {{ job.completed_at|default:'—' }}
+            </td>
+            <td style="text-align: right; font-size: 0.82rem; color: var(--text-secondary); font-family: monospace;">
+              {{ job.duration|default:'—' }}
+            </td>
+            <td style="text-align: center; font-weight: 600; color: {% if job.retry_count > 0 %}#b91c1c{% else %}var(--text-muted){% endif %};">
+              {{ job.retry_count }}
+            </td>
+            <td style="max-width: 240px;">
+              {% if job.error_summary %}
+                <div style="color: #b91c1c; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;" onclick="openErrorModal('{{ job.document_id }}', '{{ job.document_name|escapejs }}', '{{ job.error_summary|escapejs }}')" title="Click to view error details">
+                  <span style="border-bottom: 1px dashed #ef4444;">{{ job.error_summary|truncatechars:42 }}</span>
+                </div>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.8rem;">—</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right; padding-right: 20px; white-space: nowrap;">
+              <div style="display: inline-flex; align-items: center; gap: 6px;">
+                <button type="button" class="btn-action-icon" onclick="openJobDetailsModal('{{ job.document_id }}', '{{ job.document_name|escapejs }}', '{{ job.company_name|escapejs }}', '{{ job.status|escapejs }}', '{{ job.created_at|escapejs }}', '{{ job.completed_at|escapejs }}', '{{ job.duration|escapejs }}', '{{ job.retry_count }}', '{{ job.file_size_formatted|escapejs }}', '{{ job.raw_text_snippet|escapejs }}', '{{ job.error_summary|escapejs }}', '{{ job.invoice_number|default:''|escapejs }}', '{{ job.task_name|escapejs }}')" title="Inspect Full Job Details">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+                  </svg>
+                </button>
+                {% if job.status == 'failed' or job.status == 'processing' %}
+                  <button type="button" class="btn-platform-secondary" style="height: 32px; padding: 0 10px; font-size: 0.78rem;" onclick="retryJob('{{ job.document_id }}', this)" title="Retry Task">
+                    Retry
+                  </button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="9" style="padding: 40px; text-align: center; color: var(--text-muted);">
+              No background jobs found matching the selected filter criteria.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% include 'super_admin/includes/pagination_bar.html' with page_obj=page_obj item_label='jobs' %}
+  </div>
+
+</div>
+
+<!-- Error Detail Modal -->
+<div id="errorModal" class="platform-modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+  <div style="background: #ffffff; border-radius: 14px; width: 90%; max-width: 600px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); position: relative;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: #b91c1c; margin: 0; display: flex; align-items: center; gap: 8px;">
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+        </svg>
+        Task Error Diagnostics
+      </h3>
+      <button type="button" onclick="closeErrorModal()" style="border: none; background: transparent; font-size: 1.4rem; cursor: pointer; color: #64748b;">&times;</button>
+    </div>
+    <div style="margin-bottom: 12px; font-size: 0.88rem; color: var(--text-secondary);">
+      Document: <strong id="modalDocName" style="color: var(--text-primary);"></strong> (ID: #<span id="modalDocId"></span>)
+    </div>
+    <div style="background: #0f172a; color: #f87171; font-family: monospace; font-size: 0.8rem; padding: 14px; border-radius: 8px; max-height: 250px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;" id="modalErrorContent"></div>
+    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeErrorModal()">Close</button>
+      <button type="button" class="btn-platform-action" id="modalRetryBtn" onclick="retryFromModal()">Safe Retry Job</button>
+    </div>
+  </div>
+</div>
+
+<!-- JOB INSPECTION MODAL -->
+<div id="jobDetailsModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
+  <div style="background: #ffffff; border-radius: 14px; width: 100%; max-width: 580px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); padding: 24px; position: relative;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 12px;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" style="color: #6366f1;">
+          <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+        </svg>
+        Job Ingestion Telemetry
+      </h3>
+      <button type="button" onclick="closeJobDetailsModal()" style="background: none; border: none; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 0.85rem;">
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Document</span>
+        <div id="jdDocName" style="font-weight: 600; color: var(--text-primary); word-break: break-all;"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Company Organization</span>
+        <div id="jdCompany" style="font-weight: 600; color: var(--text-primary);"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Status</span>
+        <div id="jdStatus" style="font-weight: 700;"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">File Size</span>
+        <div id="jdFileSize" style="font-weight: 600; color: var(--text-secondary);"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Queued / Created</span>
+        <div id="jdCreated" style="font-weight: 500; color: var(--text-secondary);"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Completed At</span>
+        <div id="jdCompleted" style="font-weight: 500; color: var(--text-secondary);"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Execution Duration</span>
+        <div id="jdDuration" style="font-weight: 600; color: var(--text-primary); font-family: monospace;"></div>
+      </div>
+      <div style="background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Linked Invoice</span>
+        <div id="jdInvoice" style="font-weight: 600; color: var(--text-primary);"></div>
+      </div>
+    </div>
+
+    <!-- Extracted Text Snippet -->
+    <div id="jdTextSnippetBox" style="margin-bottom: 14px;">
+      <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">OCR Extraction Preview:</span>
+      <div id="jdTextSnippet" style="background: #f1f5f9; color: #334155; font-size: 0.78rem; padding: 10px 12px; border-radius: 8px; max-height: 100px; overflow-y: auto; margin-top: 4px; font-family: monospace;"></div>
+    </div>
+
+    <!-- Error Block (if any) -->
+    <div id="jdErrorBox" style="display: none; margin-bottom: 14px;">
+      <span style="font-size: 0.78rem; font-weight: 600; color: #dc2626; text-transform: uppercase;">Error Trace:</span>
+      <div id="jdErrorText" style="background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 0.78rem; padding: 10px 12px; border-radius: 8px; max-height: 100px; overflow-y: auto; margin-top: 4px; font-family: monospace;"></div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; border-top: 1px solid var(--border-subtle); padding-top: 14px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeJobDetailsModal()">Close</button>
+      <button type="button" class="btn-platform-action" id="jdRetryBtn" style="display: none;" onclick="retryFromDetailsModal()">Retry Job</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let activeModalDocId = null;
+let activeDetailsDocId = null;
+
+function openJobDetailsModal(docId, docName, company, status, created, completed, duration, retries, size, snippet, error, invNum, taskName) {
+  activeDetailsDocId = docId;
+  document.getElementById("jdDocName").textContent = docName + " (#" + docId + ")";
+  document.getElementById("jdCompany").textContent = company;
+  document.getElementById("jdStatus").textContent = status.toUpperCase();
+  document.getElementById("jdStatus").style.color = status === 'completed' ? '#059669' : (status === 'failed' ? '#dc2626' : '#2563eb');
+  document.getElementById("jdFileSize").textContent = size || 'Unknown';
+  document.getElementById("jdCreated").textContent = created || '—';
+  document.getElementById("jdCompleted").textContent = completed || '—';
+  document.getElementById("jdDuration").textContent = duration || '—';
+  document.getElementById("jdInvoice").textContent = invNum ? ("Invoice #" + invNum) : 'None (Unlinked)';
+
+  const snippetBox = document.getElementById("jdTextSnippetBox");
+  if (snippet) {
+    document.getElementById("jdTextSnippet").textContent = snippet;
+    snippetBox.style.display = "block";
+  } else {
+    snippetBox.style.display = "none";
+  }
+
+  const errBox = document.getElementById("jdErrorBox");
+  if (error) {
+    document.getElementById("jdErrorText").textContent = error;
+    errBox.style.display = "block";
+  } else {
+    errBox.style.display = "none";
+  }
+
+  const retryBtn = document.getElementById("jdRetryBtn");
+  if (status === 'failed' || status === 'processing') {
+    retryBtn.style.display = "inline-flex";
+  } else {
+    retryBtn.style.display = "none";
+  }
+
+  document.getElementById("jobDetailsModal").style.display = "flex";
+}
+
+function closeJobDetailsModal() {
+  document.getElementById("jobDetailsModal").style.display = "none";
+  activeDetailsDocId = null;
+}
+
+function retryFromDetailsModal() {
+  if (!activeDetailsDocId) return;
+  const btn = document.getElementById("jdRetryBtn");
+  btn.disabled = true;
+  btn.textContent = "Retrying...";
+  retryJob(activeDetailsDocId, btn, function() {
+    closeJobDetailsModal();
+  });
+}
+
+function openErrorModal(docId, docName, errorSummary) {
+  activeModalDocId = docId;
+  document.getElementById("modalDocId").textContent = docId;
+  document.getElementById("modalDocName").textContent = docName;
+  document.getElementById("modalErrorContent").textContent = errorSummary;
+  const modal = document.getElementById("errorModal");
+  modal.style.display = "flex";
+}
+
+function closeErrorModal() {
+  document.getElementById("errorModal").style.display = "none";
+  activeModalDocId = null;
+}
+
+function retryFromModal() {
+  if (!activeModalDocId) return;
+  const btn = document.getElementById("modalRetryBtn");
+  btn.disabled = true;
+  btn.textContent = "Retrying...";
+  retryJob(activeModalDocId, btn, function() {
+    closeErrorModal();
+  });
+}
+
+function getCsrfToken() {
+  const cookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+  return cookie ? cookie.split('=')[1] : '';
+}
+
+function retryJob(docId, buttonEl, callback) {
+  if (!confirm(`Are you sure you want to re-queue document job #${docId}?`)) return;
+
+  const originalText = buttonEl ? buttonEl.textContent : '';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Queueing...';
+  }
+
+  fetch(`/super-admin/api/monitoring/jobs/${docId}/retry/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': getCsrfToken(),
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      alert(data.message || 'Job successfully re-queued for processing.');
+      location.reload();
+    } else {
+      alert('Retry failed: ' + (data.message || 'Unknown error'));
+      if (buttonEl) {
+        buttonEl.disabled = false;
+        buttonEl.textContent = originalText;
+      }
+    }
+    if (callback) callback();
+  })
+  .catch(err => {
+    alert('Network error while requesting retry.');
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = originalText;
+    }
+    if (callback) callback();
+  });
+}
+</script>
+{% endblock %}

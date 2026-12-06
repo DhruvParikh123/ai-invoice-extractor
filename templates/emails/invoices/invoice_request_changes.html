@@ -1,0 +1,42 @@
+{% extends 'emails/invoices/base_email.html' %}
+
+{% block title %}Changes Requested: Invoice {{ invoice_number }}{% endblock %}
+
+{% block content %}
+<p class="intro-text">
+  Changes have been requested on Invoice <strong>{{ invoice_number }}</strong> from <strong>{{ vendor_name }}</strong> by <strong>{{ actor_name|default:'Reviewer' }}</strong>.
+</p>
+
+<div class="info-card">
+  <div class="info-row">
+    <span class="info-label">Invoice Number</span>
+    <span class="info-value">{{ invoice_number }}</span>
+  </div>
+  <div class="info-row">
+    <span class="info-label">Vendor</span>
+    <span class="info-value">{{ vendor_name }}</span>
+  </div>
+  {% if previous_status %}
+  <div class="info-row">
+    <span class="info-label">Previous Status</span>
+    <span class="info-value">{{ previous_status }}</span>
+  </div>
+  {% endif %}
+  <div class="info-row">
+    <span class="info-label">New Status</span>
+    <span class="info-value"><span class="badge badge-changes">Changes Requested</span></span>
+  </div>
+  {% if total_formatted %}
+  <div class="info-row">
+    <span class="info-label">Total Amount</span>
+    <span class="info-value">{{ total_formatted }}</span>
+  </div>
+  {% endif %}
+  <div class="info-row" style="flex-direction: column; align-items: flex-start; gap: 6px;">
+    <span class="info-label">Requested Changes / Remarks</span>
+    <span class="info-value" style="text-align: left; font-weight: 400; color: #9a3412; background: #fff7ed; padding: 12px; border-radius: 6px; width: 100%; box-sizing: border-box; border: 1px solid #fed7aa;">
+      {{ remarks|default:notes|default:'Please review and revise the requested fields.' }}
+    </span>
+  </div>
+</div>
+{% endblock %}

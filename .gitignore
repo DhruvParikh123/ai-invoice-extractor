@@ -1,0 +1,66 @@
+# ==============================================================================
+# Git Ignore - AI Invoice Assistant
+# ==============================================================================
+
+# Environment files and credentials
+.env
+.env.local
+.env.production
+*.pem
+*.key
+*.cert
+*.crt
+
+# Python Bytecode and Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+
+# Static collection & Media storage
+staticfiles/
+staticfiles_build/
+media/
+!media/.gitkeep
+
+# Vercel
+.vercel/
+
+# Logs and Debug outputs
+logs/
+*.log
+celerybeat-schedule*
+celerybeat.pid
+scratch/
+
+# Local Databases (SQLite / test dumps)
+*.sqlite3
+*.db
+dump.rdb
+*.sql
+*.sql.gz
+
+# Node / Frontend builds (if any)
+node_modules/
+dist/
+npm-debug.log*
+
+# OS and Editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Testing & Coverage
+.coverage
+htmlcov/
+.pytest_cache/

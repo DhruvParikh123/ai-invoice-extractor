@@ -1,0 +1,240 @@
+{% extends 'super_admin/base.html' %}
+{% load static platform_tags %}
+
+{% block title %}Platform Audit Logs | Super Admin | AI Invoice Assistant{% endblock %}
+
+{% block admin_content %}
+<div class="dashboard-wrapper">
+
+  <!-- 1. HERO HEADER -->
+  <div class="super-admin-hero">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <h1>
+          <span>Platform Audit Logs</span>
+          <span class="platform-brand-badge">{{ total_logs }} Audit Events</span>
+        </h1>
+        <p>
+          Immutable log recording administrative access, impersonation sessions, user lifecycle events, tenant configuration updates, and security actions.
+        </p>
+      </div>
+      <div>
+        <button type="button" onclick="location.reload();" class="btn-platform-secondary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+          Refresh Logs
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. AUDIT LOGS KPI SUMMARY TILES -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px;">
+    <div class="platform-kpi-card" onclick="location.href='{% url 'super_admin:audit_logs' %}'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #6d28d9;">
+      <span class="platform-kpi-label">Total Audit Events</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px;">{{ total_logs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Immutable security trail</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?action=IMPERSONATION_STARTED'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #8b5cf6;">
+      <span class="platform-kpi-label">Impersonation Lifecycle</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #7c3aed;">{{ impersonation_logs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Tenant session switches</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?action=USER_ROLE_CHANGED'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #10b981;">
+      <span class="platform-kpi-label">Admin Modifications</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: #047857;">{{ admin_logs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Roles, admins, packages</div>
+    </div>
+
+    <div class="platform-kpi-card" onclick="location.href='?status=FAILURE'" style="padding: 14px 18px; cursor: pointer; --kpi-accent: #ef4444;">
+      <span class="platform-kpi-label">Failed / Flagged</span>
+      <div class="platform-kpi-value" style="font-size: 1.6rem; margin-top: 4px; color: {% if failed_logs > 0 %}#b91c1c{% else %}#10b981{% endif %};">{{ failed_logs }}</div>
+      <div class="platform-kpi-subtext" style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">Security alerts &amp; anomalies</div>
+    </div>
+  </div>
+
+  <!-- 3. SEARCH & FILTER TOOLBAR -->
+  <div class="platform-panel" style="padding: 16px 20px; margin-bottom: 20px;">
+    <form method="get" class="platform-toolbar" style="margin-bottom: 0;">
+      <div class="platform-filter-group">
+        <!-- Search Box -->
+        <div class="platform-search-box">
+          <svg class="platform-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" name="search" value="{{ search_query }}" placeholder="Search actor, target, company...">
+        </div>
+
+        <!-- Action Filter -->
+        <select name="action" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Actions</option>
+          {% for val, label in action_choices %}
+            <option value="{{ val }}" {% if action_filter == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+
+        <!-- Company Filter -->
+        <select name="company" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Companies</option>
+          {% for comp in companies %}
+            <option value="{{ comp.id }}" {% if company_filter == comp.id|stringformat:"s" %}selected{% endif %}>{{ comp.name }}</option>
+          {% endfor %}
+        </select>
+
+        <!-- Status Filter -->
+        <select name="status" class="platform-select" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          <option value="SUCCESS" {% if status_filter == 'SUCCESS' %}selected{% endif %}>Success</option>
+          <option value="FAILURE" {% if status_filter == 'FAILURE' %}selected{% endif %}>Failure</option>
+        </select>
+
+        <button type="submit" class="btn-platform-secondary">Filter</button>
+        {% if search_query or action_filter or company_filter or status_filter or start_date or end_date %}
+          <a href="{% url 'super_admin:audit_logs' %}" class="btn-platform-secondary" style="color: #dc2626;">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- 4. AUDIT LOGS TABLE PANEL -->
+  <div class="platform-panel" style="padding: 0; overflow: hidden; margin-bottom: 24px;">
+    <div class="table-responsive platform-table-wrap" style="overflow-x: auto;">
+      <table class="platform-table">
+        <thead>
+          <tr>
+            <th>Timestamp ({{ default_timezone|default:'UTC' }})</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Company</th>
+            <th style="text-align: center;">Status</th>
+            <th>IP Address</th>
+            <th style="text-align: right; padding-right: 20px;">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in audit_logs %}
+          <tr>
+            <td style="white-space: nowrap; font-size: 0.82rem; color: var(--text-secondary);">
+              {{ log.timestamp|date:"Y-m-d H:i:s" }}
+            </td>
+            <td>
+              <div style="font-weight: 700; color: var(--text-primary); font-size: 0.88rem;">
+                {% if log.actor_name %}{{ log.actor_name }}{% elif log.actor %}{{ log.actor.username }}{% else %}System{% endif %}
+              </div>
+              <div style="font-size: 0.74rem; color: var(--text-muted);">
+                {% if log.actor_email %}{{ log.actor_email }}{% elif log.actor %}{{ log.actor.email }}{% else %}Internal Engine{% endif %}
+              </div>
+            </td>
+            <td>
+              <span class="badge-sub badge-sub-trial" style="font-size: 0.72rem;">
+                {{ log.get_action_display }}
+              </span>
+            </td>
+            <td>
+              <div style="font-weight: 600; color: var(--text-primary); font-size: 0.85rem;">
+                {{ log.target_repr|default:"—" }}
+              </div>
+              <div style="font-size: 0.74rem; color: var(--text-muted);">
+                {{ log.target_type }}
+              </div>
+            </td>
+            <td style="font-size: 0.85rem; color: var(--text-secondary);">
+              {% if log.company_name %}{{ log.company_name }}{% elif log.company %}{{ log.company.name }}{% else %}Platform-wide{% endif %}
+            </td>
+            <td style="text-align: center;">
+              {% if log.status == 'SUCCESS' %}
+                <span class="badge-sub badge-sub-active">Success</span>
+              {% else %}
+                <span class="badge-sub badge-sub-expired">Failure</span>
+              {% endif %}
+            </td>
+            <td style="font-size: 0.8rem; color: var(--text-muted); font-family: monospace;">
+              {{ log.ip_address|default:"127.0.0.1" }}
+            </td>
+            <td style="text-align: right; padding-right: 20px;">
+              <button type="button" class="btn-action-icon" onclick="openAuditModal('{{ log.id }}')" title="View Full Event Details">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" style="padding: 40px; text-align: center; color: var(--text-muted);">
+              No platform audit events recorded matching current filters.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% include 'super_admin/includes/pagination_bar.html' with page_obj=page_obj item_label='events' %}
+  </div>
+
+</div>
+
+<!-- Audit Event Details Modal -->
+<div id="auditDetailModal" class="platform-modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+  <div style="background: #ffffff; border-radius: 14px; width: 90%; max-width: 620px; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); position: relative;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0; display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: #7c3aed;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        Audit Event Details
+      </h3>
+      <button type="button" onclick="closeAuditModal()" style="border: none; background: transparent; font-size: 1.4rem; cursor: pointer; color: #64748b;">&times;</button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 0.85rem;">
+      <div><span style="color: var(--text-muted);">Action:</span> <strong id="modalAuditAction" style="color: var(--text-primary);"></strong></div>
+      <div><span style="color: var(--text-muted);">Timestamp:</span> <span id="modalAuditTime" style="font-weight: 600;"></span></div>
+      <div><span style="color: var(--text-muted);">Actor:</span> <span id="modalAuditActor"></span></div>
+      <div><span style="color: var(--text-muted);">Target:</span> <span id="modalAuditTarget" style="font-weight: 600;"></span></div>
+      <div><span style="color: var(--text-muted);">Company:</span> <span id="modalAuditCompany"></span></div>
+      <div><span style="color: var(--text-muted);">IP Address:</span> <span id="modalAuditIp" style="font-family: monospace;"></span></div>
+    </div>
+
+    <div>
+      <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 6px;">Event Metadata &amp; Parameters:</span>
+      <pre id="modalAuditDetailsJson" style="background: #0f172a; color: #38bdf8; font-family: monospace; font-size: 0.8rem; padding: 14px; border-radius: 8px; max-height: 200px; overflow-y: auto; white-space: pre-wrap; margin: 0;"></pre>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+      <button type="button" class="btn-platform-secondary" onclick="closeAuditModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openAuditModal(logId) {
+  fetch(`/super-admin/api/monitoring/audit-logs/${logId}/`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success' && data.audit_log) {
+        const item = data.audit_log;
+        document.getElementById('modalAuditAction').textContent = item.action_display;
+        document.getElementById('modalAuditTime').textContent = item.timestamp;
+        document.getElementById('modalAuditActor').textContent = `${item.actor_name} (${item.actor_email})`;
+        document.getElementById('modalAuditTarget').textContent = `${item.target_repr} [${item.target_type}]`;
+        document.getElementById('modalAuditCompany').textContent = item.company_name;
+        document.getElementById('modalAuditIp').textContent = item.ip_address;
+        document.getElementById('modalAuditDetailsJson').textContent = JSON.stringify(item.details, null, 2);
+        document.getElementById('auditDetailModal').style.display = 'flex';
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      alert('Could not fetch audit details.');
+    });
+}
+
+function closeAuditModal() {
+  document.getElementById('auditDetailModal').style.display = 'none';
+}
+</script>
+{% endblock %}

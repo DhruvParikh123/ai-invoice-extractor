@@ -1,0 +1,64 @@
+{% extends 'emails/invoices/base_email.html' %}
+
+{% block title %}Invoice {{ invoice_number }} {{ event_title|default:'Status Update' }}{% endblock %}
+
+{% block content %}
+<p class="intro-text">
+  Invoice <strong>{{ invoice_number }}</strong> from <strong>{{ vendor_name }}</strong> has been updated.
+</p>
+
+<div class="info-card">
+  <div class="info-row">
+    <span class="info-label">Invoice Number</span>
+    <span class="info-value">{{ invoice_number }}</span>
+  </div>
+  <div class="info-row">
+    <span class="info-label">Vendor</span>
+    <span class="info-value">{{ vendor_name }}</span>
+  </div>
+  {% if previous_status %}
+  <div class="info-row">
+    <span class="info-label">Previous Status</span>
+    <span class="info-value">{{ previous_status }}</span>
+  </div>
+  {% endif %}
+  <div class="info-row">
+    <span class="info-label">New Status</span>
+    <span class="info-value">
+      {% if new_status == 'Approved' %}
+        <span class="badge badge-approved">{{ new_status }}</span>
+      {% elif new_status == 'Rejected' %}
+        <span class="badge badge-rejected">{{ new_status }}</span>
+      {% elif new_status == 'Paid' %}
+        <span class="badge badge-paid">{{ new_status }}</span>
+      {% elif 'Changes' in new_status %}
+        <span class="badge badge-changes">{{ new_status }}</span>
+      {% elif 'Review' in new_status or 'Pending' in new_status %}
+        <span class="badge badge-pending">{{ new_status }}</span>
+      {% else %}
+        <span class="badge badge-default">{{ new_status }}</span>
+      {% endif %}
+    </span>
+  </div>
+  {% if total_formatted %}
+  <div class="info-row">
+    <span class="info-label">Total Amount</span>
+    <span class="info-value">{{ total_formatted }}</span>
+  </div>
+  {% endif %}
+  {% if actor_name %}
+  <div class="info-row">
+    <span class="info-label">Action By</span>
+    <span class="info-value">{{ actor_name }}</span>
+  </div>
+  {% endif %}
+  {% if comment or notes or reason %}
+  <div class="info-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+    <span class="info-label">Notes / Remarks</span>
+    <span class="info-value" style="text-align: left; font-weight: 400; color: #475569; background: #ffffff; padding: 10px; border-radius: 6px; width: 100%; box-sizing: border-box; border: 1px solid #edf2f7;">
+      {{ comment|default:notes|default:reason }}
+    </span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

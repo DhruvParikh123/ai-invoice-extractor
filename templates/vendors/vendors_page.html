@@ -1,0 +1,943 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Vendors | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='vendors' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Vendors' %}
+
+    <main class="app-main-content">
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+      <div id="sectionVendors">
+        <!-- 1. VENDORS PAGE HEADER -->
+        <div class="vendors-header-section">
+          <div class="vendors-header-title-block">
+            <h1 class="page-title">Vendors</h1>
+            <p class="page-subtitle">Manage suppliers, payment information, and vendor invoice activity.</p>
+          </div>
+
+          <div class="vendors-header-actions">
+            {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' or user.role == 'ACCOUNTANT' %}
+            <button type="button" class="btn-add-vendor" id="btnAddVendor" onclick="openAddVendorModal()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Add Vendor</span>
+            </button>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. VENDOR SUMMARY (TOP KPIS) -->
+        <div class="vendors-kpi-grid">
+          <!-- Total Vendors -->
+          <div class="kpi-card" style="cursor: default;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 0.775rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Total Vendors</span>
+              <span style="font-size: 1.1rem;">🏢</span>
+            </div>
+            <div id="kpiTotalVendors" style="font-size: 1.7rem; font-weight: 800; color: var(--text-primary); font-family: var(--font-display);">0</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Registered suppliers</div>
+          </div>
+
+          <!-- Active Vendors -->
+          <div class="kpi-card" style="cursor: default; border-left: 4px solid #10b981;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 0.775rem; font-weight: 700; color: #047857; text-transform: uppercase;">Active Vendors</span>
+              <span style="font-size: 1.1rem;">✅</span>
+            </div>
+            <div id="kpiActiveVendors" style="font-size: 1.7rem; font-weight: 800; color: #047857; font-family: var(--font-display);">0</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Enabled for invoicing</div>
+          </div>
+
+          <!-- Verified Vendors -->
+          <div class="kpi-card" style="cursor: default; border-left: 4px solid #6366f1;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 0.775rem; font-weight: 700; color: #4338ca; text-transform: uppercase;">Verified Vendors</span>
+              <span style="font-size: 1.1rem;">🛡️</span>
+            </div>
+            <div id="kpiVerifiedVendors" style="font-size: 1.7rem; font-weight: 800; color: #4338ca; font-family: var(--font-display);">0</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Banking &amp; tax identity verified</div>
+          </div>
+
+          <!-- Outstanding Balance Vendors -->
+          <div class="kpi-card" style="cursor: default; border-left: 4px solid #f59e0b;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 0.775rem; font-weight: 700; color: #b45309; text-transform: uppercase;">With Outstanding</span>
+              <span style="font-size: 1.1rem;">⏳</span>
+            </div>
+            <div id="kpiOutstandingVendors" style="font-size: 1.7rem; font-weight: 800; color: #b45309; font-family: var(--font-display);">0</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Vendors with pending invoices</div>
+          </div>
+        </div>
+
+        <!-- 3. SEARCH AND FILTERS BAR -->
+        <div class="vendors-filter-bar">
+          <div class="vendors-filter-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="vendorSearchInput" class="vendors-search-input" placeholder="Search by name, code, email, tax ID..." oninput="onVendorSearchChange()">
+          </div>
+
+          <div class="vendors-filter-controls">
+            <!-- Status Filter -->
+            <select id="vendorStatusFilter" class="vendors-select-filter" onchange="loadVendors()">
+              <option value="">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+
+            <!-- Verification Filter -->
+            <select id="vendorVerificationFilter" class="vendors-select-filter" onchange="loadVendors()">
+              <option value="">All Verification</option>
+              <option value="verified">Verified Only</option>
+              <option value="unverified">Unverified Only</option>
+            </select>
+
+            <!-- Reset Filter -->
+            <button type="button" class="btn-vendors-reset" onclick="resetVendorFilters()" title="Reset Filters">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. VENDOR TABLE -->
+        <div class="vendors-card">
+          <div class="table-responsive">
+            <table class="reports-table" id="vendorsTable" data-paginate="true">
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Vendor Code</th>
+                  <th>Tax ID</th>
+                  <th>Email</th>
+                  <th>Payment Terms</th>
+                  <th style="text-align: center;">Verification</th>
+                  <th style="text-align: center;">Invoices</th>
+                  <th style="text-align: right;">Total Amount</th>
+                  <th style="text-align: center;">Status</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="vendorsTableBody">
+                <tr>
+                  <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 36px;">
+                    <div style="display: inline-block; width: 28px; height: 28px; border: 3px solid #e2e8f0; border-top-color: var(--accent-primary); border-radius: 50%; animation: spinRefresh 0.8s linear infinite; margin-bottom: 8px;"></div>
+                    <div>Loading vendors...</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ==========================================
+     ADD / EDIT VENDOR MODAL
+     ========================================== -->
+<div class="vendor-modal-backdrop" id="vendorModalBackdrop" onclick="handleVendorModalBackdropClick(event)">
+  <form id="vendorForm" class="vendor-modal" onsubmit="handleVendorFormSubmit(event)" onclick="event.stopPropagation()">
+    <div class="vendor-modal-header">
+      <h3 id="vendorModalTitle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+        <span>Add Vendor</span>
+      </h3>
+      <button type="button" class="btn-modal-close" onclick="closeVendorModal()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="vendor-modal-body">
+      <input type="hidden" id="formVendorId" value="">
+
+      <!-- Basic Information -->
+      <div class="form-section-title">Basic Information</div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formVendorName" class="vendor-form-label">
+            <span>Vendor Name</span> <span style="color: #ef4444;">*</span>
+          </label>
+          <input type="text" id="formVendorName" class="vendor-form-input" required placeholder="e.g. Acme Corporation">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formVendorCode" class="vendor-form-label">
+            <span>Vendor Code</span>
+          </label>
+          <input type="text" id="formVendorCode" class="vendor-form-input" placeholder="e.g. VEND-001">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formTaxId" class="vendor-form-label">
+            <span>Tax ID / VAT / GSTIN</span>
+          </label>
+          <input type="text" id="formTaxId" class="vendor-form-input" placeholder="e.g. US-82-9918231">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formPaymentTerms" class="vendor-form-label">
+            <span>Payment Terms (Days)</span>
+          </label>
+          <input type="number" id="formPaymentTerms" class="vendor-form-input" min="0" max="365" value="30">
+        </div>
+      </div>
+
+      <!-- Contact Information -->
+      <div class="form-section-title">Contact Information</div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formEmail" class="vendor-form-label">
+            <span>Email Address</span>
+          </label>
+          <input type="email" id="formEmail" class="vendor-form-input" placeholder="billing@vendor.com">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formPhone" class="vendor-form-label">
+            <span>Phone Number</span>
+          </label>
+          <input type="text" id="formPhone" class="vendor-form-input" placeholder="+1 (555) 000-0000">
+        </div>
+      </div>
+      <div class="vendor-form-group">
+        <label for="formAddress" class="vendor-form-label">
+          <span>Billing Address</span>
+        </label>
+        <textarea id="formAddress" class="vendor-form-textarea" rows="2" placeholder="Full street, city, state, postal code" style="resize: vertical;"></textarea>
+      </div>
+
+      <!-- Banking Information -->
+      <div class="form-section-title">Banking Details (Payouts)</div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formBankName" class="vendor-form-label">
+            <span>Bank Name</span>
+          </label>
+          <input type="text" id="formBankName" class="vendor-form-input" placeholder="e.g. JPMorgan Chase">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formBankAccount" class="vendor-form-label">
+            <span>Bank Account Number</span>
+          </label>
+          <input type="text" id="formBankAccount" class="vendor-form-input" placeholder="Account #">
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="vendor-form-group">
+          <label for="formIban" class="vendor-form-label">
+            <span>IBAN</span>
+          </label>
+          <input type="text" id="formIban" class="vendor-form-input" placeholder="International Bank Account #">
+        </div>
+        <div class="vendor-form-group">
+          <label for="formSwift" class="vendor-form-label">
+            <span>SWIFT / BIC Code</span>
+          </label>
+          <input type="text" id="formSwift" class="vendor-form-input" placeholder="SWIFT code">
+        </div>
+      </div>
+
+      <!-- Verification & Status Flags -->
+      <div class="form-section-title">Status &amp; Verification</div>
+      <div style="display: flex; gap: 24px; align-items: center; padding: 4px 0; flex-wrap: wrap;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">
+          <input type="checkbox" id="formIsVerified" style="width: 16px; height: 16px; accent-color: var(--accent-primary);">
+          <span>Verified Vendor (Identity &amp; Bank verified)</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer;">
+          <input type="checkbox" id="formIsActive" checked style="width: 16px; height: 16px; accent-color: var(--accent-primary);">
+          <span>Active (Available for invoice matching)</span>
+        </label>
+      </div>
+
+      <div id="vendorFormError" style="display: none; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: var(--radius-sm); font-size: 0.825rem;"></div>
+    </div>
+
+    <div class="vendor-modal-footer">
+      <button type="button" class="btn-vendors-reset" onclick="closeVendorModal()">Cancel</button>
+      <button type="submit" class="btn-add-vendor" id="btnSaveVendorSubmit">
+        <span id="btnSaveVendorText">Save Vendor</span>
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- ==========================================
+     VENDOR DETAILS VIEW MODAL / DRAWER
+     ========================================== -->
+<div class="vendor-modal-backdrop" id="vendorDetailsBackdrop" onclick="handleVendorDetailsBackdropClick(event)">
+  <div class="vendor-modal" style="max-width: 760px;" onclick="event.stopPropagation()">
+    <div class="vendor-modal-header">
+      <div>
+        <h3 id="vdVendorName">Vendor Name</h3>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px;" id="vdBadgesContainer">
+          <span id="vdCodeBadge" style="font-size: 0.75rem; font-weight: 700; background: #e2e8f0; color: #334155; padding: 2px 7px; border-radius: 4px;">VEND-001</span>
+          <span id="vdVerifiedBadge" class="badge-vendor-verified">Verified</span>
+          <span id="vdActiveBadge" class="badge-vendor-active">Active</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-vendor-action" id="btnEditFromDetails" onclick="editVendorFromDetails()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          <span>Edit</span>
+        </button>
+        <button type="button" class="btn-modal-close" onclick="closeVendorDetails()" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <div class="vendor-modal-body">
+      <!-- 1. Financial Summary KPI Grid -->
+      <div class="form-section-title">Financial Summary</div>
+      <div class="vendor-financial-kpi-grid">
+        <div class="vendor-financial-kpi-box">
+          <span class="kpi-label">Invoices</span>
+          <span class="kpi-val" id="vdTotalInvoices">0</span>
+        </div>
+        <div class="vendor-financial-kpi-box">
+          <span class="kpi-label">Total Invoiced</span>
+          <span class="kpi-val" id="vdTotalAmount" style="color: #4338ca;">{{ default_currency|currency_symbol }}0.00</span>
+        </div>
+        <div class="vendor-financial-kpi-box">
+          <span class="kpi-label">Total Paid</span>
+          <span class="kpi-val" id="vdPaidAmount" style="color: #047857;">{{ default_currency|currency_symbol }}0.00</span>
+        </div>
+        <div class="vendor-financial-kpi-box">
+          <span class="kpi-label">Outstanding</span>
+          <span class="kpi-val" id="vdOutstandingAmount" style="color: #b45309;">{{ default_currency|currency_symbol }}0.00</span>
+        </div>
+        <div class="vendor-financial-kpi-box">
+          <span class="kpi-label">Overdue</span>
+          <span class="kpi-val" id="vdOverdueAmount" style="color: #b91c1c;">{{ default_currency|currency_symbol }}0.00</span>
+        </div>
+      </div>
+
+      <!-- 2. Basic Info & Payment Information -->
+      <div class="form-section-title">Vendor &amp; Payment Details</div>
+      <div class="vendor-info-grid">
+        <div class="vendor-info-item">
+          <span class="info-label">Tax ID</span>
+          <span class="info-val" id="vdTaxId">—</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">Email</span>
+          <span class="info-val" id="vdEmail">—</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">Phone</span>
+          <span class="info-val" id="vdPhone">—</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">Payment Terms</span>
+          <span class="info-val" id="vdPaymentTerms">30 days</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">Bank Name</span>
+          <span class="info-val" id="vdBankName">—</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">Bank Account #</span>
+          <span class="info-val" id="vdBankAccount">—</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">IBAN</span>
+          <span class="info-val" id="vdIban">—</span>
+        </div>
+        <div class="vendor-info-item">
+          <span class="info-label">SWIFT Code</span>
+          <span class="info-val" id="vdSwift">—</span>
+        </div>
+        <div class="vendor-info-item" style="grid-column: 1 / -1;">
+          <span class="info-label">Address</span>
+          <span class="info-val" id="vdAddress">—</span>
+        </div>
+      </div>
+
+      <!-- 3. Recent Invoices -->
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px;">
+        <div class="form-section-title" style="margin: 0; padding: 0; border: none;">Recent Invoices</div>
+        <span id="vdRecentInvoicesCount" style="font-size: 0.725rem; font-weight: 700; background: #e0e7ff; color: #4338ca; padding: 2px 8px; border-radius: 9999px;">0 invoices</span>
+      </div>
+      <div class="vendor-invoices-wrap">
+        <table class="vendor-invoices-table" id="vdInvoicesTable">
+          <thead>
+            <tr>
+              <th style="min-width: 140px;">Invoice #</th>
+              <th style="min-width: 95px;">Date</th>
+              <th style="min-width: 95px;">Due Date</th>
+              <th style="text-align: right; min-width: 95px;">Total</th>
+              <th style="text-align: center; min-width: 110px;">Status</th>
+              <th style="text-align: center; width: 75px;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="vdInvoicesTableBody">
+            <!-- Rendered via JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="vendor-modal-footer">
+      <button type="button" class="btn-vendors-reset" onclick="closeVendorDetails()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================
+     DEACTIVATE CONFIRMATION MODAL
+     ========================================== -->
+<div class="vendor-modal-backdrop" id="deactivateConfirmBackdrop" onclick="handleDeactivateBackdropClick(event)">
+  <div class="vendor-modal" style="max-width: 440px;" onclick="event.stopPropagation()">
+    <div class="vendor-modal-header" style="border-bottom-color: #fee2e2; background: #fff5f5;">
+      <h3 style="color: #b91c1c;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <span id="deactivateModalTitle">Deactivate Vendor</span>
+      </h3>
+      <button type="button" class="btn-modal-close" onclick="closeDeactivateModal()">&times;</button>
+    </div>
+    <div class="vendor-modal-body" style="gap: 12px; font-size: 0.875rem; color: var(--text-secondary);">
+      <p id="deactivateConfirmText">Are you sure you want to deactivate this vendor?</p>
+      <div style="background: #f8fafc; border-left: 3px solid #6366f1; padding: 10px 14px; border-radius: 4px; font-size: 0.8rem; color: var(--text-muted);">
+        <strong>Historical Safety:</strong> All past invoices, tax records, and analytics linked to this supplier remain intact and unaffected.
+      </div>
+    </div>
+    <div class="vendor-modal-footer">
+      <button type="button" class="btn-vendors-reset" onclick="closeDeactivateModal()">Cancel</button>
+      <button type="button" class="btn-add-vendor" id="btnConfirmDeactivateAction" style="background: #ef4444;" onclick="executeDeactivateVendor()">
+        Confirm Deactivation
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // VENDOR MANAGEMENT JAVASCRIPT ENGINE
+  // ==========================================
+  const userCanManageVendor = {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' or user.role == 'ACCOUNTANT' %}true{% else %}false{% endif %};
+  const userCanToggleVendor = {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' %}true{% else %}false{% endif %};
+  let cachedVendors = [];
+  let pendingDeactivateVendorId = null;
+  let activeDetailsVendorId = null;
+  let searchDebounceTimeout = null;
+
+  // Currency helper
+  function formatCurrency(val, currency) {
+    if (val === null || val === undefined || isNaN(val)) val = 0;
+    const num = Number(val);
+    const curr = currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD';
+    const symMap = { 'USD': '$', 'EUR': '€', 'GBP': '£', 'INR': '₹', 'CAD': 'CA$', 'AUD': 'A$' };
+    const sym = symMap[curr] || (curr ? (curr + ' ') : '$');
+    return `${sym}${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function getCsrfToken() {
+    const cookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+    return cookie ? cookie.split('=')[1] : '';
+  }
+
+  // 1. Fetch & Render Vendors
+  async function loadVendors() {
+    const tableBody = document.getElementById('vendorsTableBody');
+    const searchVal = document.getElementById('vendorSearchInput').value.trim();
+    const statusVal = document.getElementById('vendorStatusFilter').value;
+    const verVal = document.getElementById('vendorVerificationFilter').value;
+
+    let queryParams = new URLSearchParams();
+    if (searchVal) queryParams.set('search', searchVal);
+    if (statusVal) queryParams.set('status', statusVal);
+    if (verVal) queryParams.set('verification', verVal);
+
+    try {
+      const response = await fetch(`/api/vendors/?${queryParams.toString()}`);
+      if (!response.ok) throw new Error('Failed to fetch vendors');
+      const data = await response.json();
+
+      cachedVendors = data.vendors || [];
+
+      // Update KPI Cards
+      if (data.summary) {
+        document.getElementById('kpiTotalVendors').textContent = data.summary.total_vendors || 0;
+        document.getElementById('kpiActiveVendors').textContent = data.summary.active_vendors || 0;
+        document.getElementById('kpiVerifiedVendors').textContent = data.summary.verified_vendors || 0;
+        document.getElementById('kpiOutstandingVendors').textContent = data.summary.outstanding_vendors || 0;
+      }
+
+      renderVendorTable(cachedVendors);
+    } catch (err) {
+      console.error('Error loading vendors:', err);
+      if (tableBody) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="10" style="text-align: center; color: #b91c1c; padding: 32px;">
+              <div>Unable to load vendors data. Please try again.</div>
+              <button type="button" class="btn-vendor-action" style="margin-top: 10px;" onclick="loadVendors()">Retry</button>
+            </td>
+          </tr>
+        `;
+      }
+    }
+  }
+
+  function renderVendorTable(vendors) {
+    const tableBody = document.getElementById('vendorsTableBody');
+    if (!tableBody) return;
+
+    if (!vendors || vendors.length === 0) {
+      const isFiltered = document.getElementById('vendorSearchInput').value.trim() ||
+                         document.getElementById('vendorStatusFilter').value ||
+                         document.getElementById('vendorVerificationFilter').value;
+      if (isFiltered) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 40px;">
+              <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">No vendors match your filters</div>
+              <p style="font-size: 0.85rem; margin-bottom: 14px;">Try refining your search keyword or clearing the status filters.</p>
+              <button type="button" class="btn-vendors-reset" onclick="resetVendorFilters()">Clear Filters</button>
+            </td>
+          </tr>
+        `;
+      } else {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 48px;">
+              <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">No vendors yet</div>
+              <p style="font-size: 0.85rem; margin-bottom: 16px;">Add your first vendor to start organizing invoice and payment activity.</p>
+              <button type="button" class="btn-add-vendor" onclick="openAddVendorModal()">+ Add Vendor</button>
+            </td>
+          </tr>
+        `;
+      }
+      return;
+    }
+
+    tableBody.innerHTML = vendors.map(v => {
+      const isVerified = Boolean(v.is_verified);
+      const isActive = Boolean(v.is_active);
+
+      return `
+        <tr>
+          <td>
+            <a href="javascript:void(0)" class="vendor-name-link" onclick="openVendorDetails(${v.id})" title="View vendor details">
+              ${escapeHtml(v.name)}
+            </a>
+            ${v.phone ? `<div style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(v.phone)}</div>` : ''}
+          </td>
+          <td>
+            ${v.vendor_code ? `<span class="currency-pill">${escapeHtml(v.vendor_code)}</span>` : '<span style="color: var(--text-muted);">—</span>'}
+          </td>
+          <td>
+            ${v.tax_id ? `<span style="font-family: monospace; font-size: 0.8rem; color: var(--text-primary);">${escapeHtml(v.tax_id)}</span>` : '<span style="color: var(--text-muted);">—</span>'}
+          </td>
+          <td>
+            ${v.email ? `<a href="mailto:${escapeHtml(v.email)}" style="color: var(--accent-primary); text-decoration: none; font-size: 0.825rem;">${escapeHtml(v.email)}</a>` : '<span style="color: var(--text-muted);">—</span>'}
+          </td>
+          <td>
+            <span style="font-weight: 600; font-size: 0.825rem;">${v.payment_terms_days || 30} days</span>
+          </td>
+          <td style="text-align: center;">
+            ${isVerified 
+              ? `<span class="badge-vendor-verified"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>Verified</span>`
+              : `<span class="badge-vendor-unverified">Unverified</span>`
+            }
+          </td>
+          <td style="text-align: center;">
+            <span class="tab-badge">${v.invoice_count || 0}</span>
+          </td>
+          <td style="text-align: right; font-weight: 700; color: var(--text-primary);">
+            ${formatCurrency(v.total_amount || 0)}
+          </td>
+          <td style="text-align: center;">
+            ${isActive 
+              ? `<span class="badge-vendor-active">Active</span>`
+              : `<span class="badge-vendor-inactive">Inactive</span>`
+            }
+          </td>
+          <td style="text-align: right;">
+            <div class="vendor-action-group">
+              <button type="button" class="btn-vendor-action" onclick="openVendorDetails(${v.id})" title="View Details">
+                View
+              </button>
+              ${userCanManageVendor ? `
+              <button type="button" class="btn-vendor-action" onclick="openEditVendorModal(${v.id})" title="Edit Vendor">
+                Edit
+              </button>` : ''}
+              ${userCanToggleVendor ? `
+              <button type="button" class="btn-vendor-action ${isActive ? 'action-deactivate' : 'action-activate'}" onclick="promptToggleStatus(${v.id}, ${isActive}, '${escapeHtml(v.name).replace(/'/g, "\\'")}')" title="${isActive ? 'Deactivate' : 'Activate'}">
+                ${isActive ? 'Deactivate' : 'Activate'}
+              </button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    // Trigger universal pagination
+    if (typeof paginateTable === 'function') {
+      const vTable = document.getElementById('vendorsTable');
+      if (vTable) paginateTable(vTable, 10);
+    }
+  }
+
+  // 2. Search Debounce
+  function onVendorSearchChange() {
+    clearTimeout(searchDebounceTimeout);
+    searchDebounceTimeout = setTimeout(() => {
+      loadVendors();
+    }, 250);
+  }
+
+  function resetVendorFilters() {
+    document.getElementById('vendorSearchInput').value = '';
+    document.getElementById('vendorStatusFilter').value = '';
+    document.getElementById('vendorVerificationFilter').value = '';
+    loadVendors();
+  }
+
+  // 3. Add / Edit Modal Controls
+  function openAddVendorModal() {
+    document.getElementById('vendorForm').reset();
+    document.getElementById('formVendorId').value = '';
+    document.getElementById('vendorModalTitle').innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+      <span>Add New Vendor</span>
+    `;
+    document.getElementById('btnSaveVendorText').textContent = 'Add Vendor';
+    document.getElementById('formIsActive').checked = true;
+    document.getElementById('formIsVerified').checked = false;
+    document.getElementById('formPaymentTerms').value = '30';
+    document.getElementById('vendorFormError').style.display = 'none';
+
+    const modalBody = document.querySelector('#vendorForm .vendor-modal-body');
+    if (modalBody) modalBody.scrollTop = 0;
+
+    document.getElementById('vendorModalBackdrop').classList.add('active');
+  }
+
+  function openEditVendorModal(vendorId) {
+    const v = cachedVendors.find(item => item.id === vendorId);
+    if (!v) {
+      // Fetch single
+      fetch(`/api/vendors/${vendorId}/`)
+        .then(res => res.json())
+        .then(data => populateAndShowEditModal(data))
+        .catch(err => {
+          console.error(err);
+          if (typeof showToast === 'function') showToast('Failed to load vendor', false);
+        });
+      return;
+    }
+    populateAndShowEditModal(v);
+  }
+
+  function populateAndShowEditModal(v) {
+    document.getElementById('vendorForm').reset();
+    document.getElementById('formVendorId').value = v.id;
+    document.getElementById('vendorModalTitle').innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+      <span>Edit Vendor: ${escapeHtml(v.name)}</span>
+    `;
+    document.getElementById('btnSaveVendorText').textContent = 'Update Vendor';
+
+    document.getElementById('formVendorName').value = v.name || '';
+    document.getElementById('formVendorCode').value = v.vendor_code || '';
+    document.getElementById('formTaxId').value = v.tax_id || '';
+    document.getElementById('formPaymentTerms').value = v.payment_terms_days || 30;
+    document.getElementById('formEmail').value = v.email || '';
+    document.getElementById('formPhone').value = v.phone || '';
+    document.getElementById('formAddress').value = v.address || '';
+    document.getElementById('formBankName').value = v.bank_name || '';
+    document.getElementById('formBankAccount').value = v.bank_account_number || '';
+    document.getElementById('formIban').value = v.iban || '';
+    document.getElementById('formSwift').value = v.swift_code || '';
+    document.getElementById('formIsVerified').checked = Boolean(v.is_verified);
+    document.getElementById('formIsActive').checked = Boolean(v.is_active);
+
+    document.getElementById('vendorFormError').style.display = 'none';
+
+    const modalBody = document.querySelector('#vendorForm .vendor-modal-body');
+    if (modalBody) modalBody.scrollTop = 0;
+
+    document.getElementById('vendorModalBackdrop').classList.add('active');
+  }
+
+  function closeVendorModal() {
+    document.getElementById('vendorModalBackdrop').classList.remove('active');
+  }
+
+  function handleVendorModalBackdropClick(e) {
+    if (e.target.id === 'vendorModalBackdrop') closeVendorModal();
+  }
+
+  async function handleVendorFormSubmit(e) {
+    e.preventDefault();
+    const vendorId = document.getElementById('formVendorId').value;
+    const isEdit = Boolean(vendorId);
+
+    const payload = {
+      name: document.getElementById('formVendorName').value.trim(),
+      vendor_code: document.getElementById('formVendorCode').value.trim(),
+      tax_id: document.getElementById('formTaxId').value.trim(),
+      payment_terms_days: parseInt(document.getElementById('formPaymentTerms').value) || 30,
+      email: document.getElementById('formEmail').value.trim(),
+      phone: document.getElementById('formPhone').value.trim(),
+      address: document.getElementById('formAddress').value.trim(),
+      bank_name: document.getElementById('formBankName').value.trim(),
+      bank_account_number: document.getElementById('formBankAccount').value.trim(),
+      iban: document.getElementById('formIban').value.trim(),
+      swift_code: document.getElementById('formSwift').value.trim(),
+      is_verified: document.getElementById('formIsVerified').checked,
+      is_active: document.getElementById('formIsActive').checked,
+    };
+
+    const submitBtn = document.getElementById('btnSaveVendorSubmit');
+    const errBox = document.getElementById('vendorFormError');
+    errBox.style.display = 'none';
+    submitBtn.disabled = true;
+
+    const url = isEdit ? `/api/vendors/${vendorId}/` : '/api/vendors/';
+    const method = isEdit ? 'PUT' : 'POST';
+
+    try {
+      const response = await fetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        let msg = 'Failed to save vendor.';
+        if (errJson.name) msg = `Name: ${errJson.name.join(' ')}`;
+        else if (errJson.detail) msg = errJson.detail;
+        else if (errJson.error) msg = errJson.error;
+        throw new Error(msg);
+      }
+
+      const savedData = await response.json();
+      closeVendorModal();
+
+      if (typeof showToast === 'function') {
+        showToast(isEdit ? 'Vendor updated successfully!' : 'Vendor created successfully!', true);
+      }
+
+      loadVendors();
+
+      // If details modal is currently open for this vendor, refresh details
+      if (activeDetailsVendorId && activeDetailsVendorId == vendorId) {
+        openVendorDetails(vendorId);
+      }
+    } catch (err) {
+      errBox.textContent = err.message || 'Error saving vendor. Please verify fields.';
+      errBox.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }
+
+  // 4. Vendor Details Modal
+  async function openVendorDetails(vendorId) {
+    activeDetailsVendorId = vendorId;
+    const backdrop = document.getElementById('vendorDetailsBackdrop');
+
+    try {
+      const response = await fetch(`/api/vendors/${vendorId}/`);
+      if (!response.ok) throw new Error('Vendor not found');
+      const v = await response.json();
+
+      document.getElementById('vdVendorName').textContent = v.name;
+      document.getElementById('vdCodeBadge').textContent = v.vendor_code || 'No Code';
+
+      const verBadge = document.getElementById('vdVerifiedBadge');
+      verBadge.className = v.is_verified ? 'badge-vendor-verified' : 'badge-vendor-unverified';
+      verBadge.textContent = v.is_verified ? 'Verified' : 'Unverified';
+
+      const actBadge = document.getElementById('vdActiveBadge');
+      actBadge.className = v.is_active ? 'badge-vendor-active' : 'badge-vendor-inactive';
+      actBadge.textContent = v.is_active ? 'Active' : 'Inactive';
+
+      // Financials
+      document.getElementById('vdTotalInvoices').textContent = v.invoice_count || 0;
+      document.getElementById('vdTotalAmount').textContent = formatCurrency(v.total_amount || 0);
+      document.getElementById('vdPaidAmount').textContent = formatCurrency(v.paid_amount || 0);
+      document.getElementById('vdOutstandingAmount').textContent = formatCurrency(v.outstanding_amount || 0);
+      document.getElementById('vdOverdueAmount').textContent = formatCurrency(v.overdue_amount || 0);
+
+      // Info
+      document.getElementById('vdTaxId').textContent = v.tax_id || '—';
+      document.getElementById('vdEmail').textContent = v.email || '—';
+      document.getElementById('vdPhone').textContent = v.phone || '—';
+      document.getElementById('vdAddress').textContent = v.address || '—';
+      document.getElementById('vdPaymentTerms').textContent = `${v.payment_terms_days || 30} days`;
+      document.getElementById('vdBankName').textContent = v.bank_name || '—';
+      document.getElementById('vdBankAccount').textContent = v.bank_account_number || '—';
+      document.getElementById('vdIban').textContent = v.iban || '—';
+      document.getElementById('vdSwift').textContent = v.swift_code || '—';
+
+      // Recent Invoices Table
+      const invBody = document.getElementById('vdInvoicesTableBody');
+      const countPill = document.getElementById('vdRecentInvoicesCount');
+      const recentList = v.recent_invoices || [];
+
+      if (countPill) {
+        countPill.textContent = `${recentList.length} invoice${recentList.length === 1 ? '' : 's'}`;
+      }
+
+      if (recentList.length === 0) {
+        invBody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 28px 16px;">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--text-muted); opacity: 0.7;">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                  <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                <span style="font-weight: 500; font-size: 0.85rem;">No invoices linked to this vendor yet.</span>
+              </div>
+            </td>
+          </tr>
+        `;
+      } else {
+        invBody.innerHTML = recentList.map(inv => {
+          const invNum = inv.invoice_number || `INV-${inv.id}`;
+          const detailUrl = inv.detail_url || `/invoices/${inv.id}/`;
+          const statusKey = (inv.status || 'draft').toLowerCase().replace(/_/g, '-');
+          const statusDisplay = inv.status_display || inv.status || 'Draft';
+          const dueDateFormatted = inv.due_date ? escapeHtml(inv.due_date) : '—';
+          const isOverdue = inv.due_date && new Date(inv.due_date) < new Date() && !['paid', 'rejected'].includes((inv.status || '').toLowerCase());
+          const dueDateColor = isOverdue ? 'color: #b91c1c; font-weight: 600;' : 'color: var(--text-secondary);';
+
+          return `
+            <tr>
+              <td>
+                <a href="${detailUrl}" style="color: var(--accent-primary); font-weight: 700; text-decoration: none;" target="_blank">
+                  ${escapeHtml(invNum)}
+                </a>
+              </td>
+              <td style="font-size: 0.825rem; color: var(--text-secondary);">${escapeHtml(inv.invoice_date || '—')}</td>
+              <td style="font-size: 0.825rem; ${dueDateColor}">${dueDateFormatted}</td>
+              <td style="text-align: right; font-weight: 700; font-family: var(--font-display);">${formatCurrency(inv.total_amount, inv.currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD')}</td>
+              <td style="text-align: center;">
+                <span class="badge-status status-${statusKey}">
+                  <span class="status-dot"></span>
+                  ${escapeHtml(statusDisplay)}
+                </span>
+              </td>
+              <td style="text-align: center;">
+                <a href="${detailUrl}" class="btn-vendor-mini-action" target="_blank" title="View Invoice #${escapeHtml(invNum)}">
+                  View &rarr;
+                </a>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      backdrop.classList.add('active');
+    } catch (err) {
+      console.error(err);
+      if (typeof showToast === 'function') showToast('Failed to open vendor details', false);
+    }
+  }
+
+  function editVendorFromDetails() {
+    closeVendorDetails();
+    if (activeDetailsVendorId) {
+      openEditVendorModal(activeDetailsVendorId);
+    }
+  }
+
+  function closeVendorDetails() {
+    document.getElementById('vendorDetailsBackdrop').classList.remove('active');
+    activeDetailsVendorId = null;
+  }
+
+  function handleVendorDetailsBackdropClick(e) {
+    if (e.target.id === 'vendorDetailsBackdrop') closeVendorDetails();
+  }
+
+  // 5. Activation / Deactivation Prompt
+  function promptToggleStatus(vendorId, currentActive, vendorName) {
+    pendingDeactivateVendorId = vendorId;
+    const modalTitle = document.getElementById('deactivateModalTitle');
+    const modalText = document.getElementById('deactivateConfirmText');
+    const confirmBtn = document.getElementById('btnConfirmDeactivateAction');
+
+    if (currentActive) {
+      modalTitle.textContent = 'Deactivate Vendor';
+      modalText.innerHTML = `Are you sure you want to deactivate <strong>${vendorName}</strong>? The supplier will no longer be listed for active invoice processing.`;
+      confirmBtn.textContent = 'Confirm Deactivation';
+      confirmBtn.style.background = '#ef4444';
+    } else {
+      modalTitle.textContent = 'Activate Vendor';
+      modalText.innerHTML = `Are you sure you want to reactivate <strong>${vendorName}</strong>? The supplier will become enabled for active invoice intake.`;
+      confirmBtn.textContent = 'Confirm Activation';
+      confirmBtn.style.background = '#10b981';
+    }
+
+    document.getElementById('deactivateConfirmBackdrop').classList.add('active');
+  }
+
+  function closeDeactivateModal() {
+    document.getElementById('deactivateConfirmBackdrop').classList.remove('active');
+    pendingDeactivateVendorId = null;
+  }
+
+  function handleDeactivateBackdropClick(e) {
+    if (e.target.id === 'deactivateConfirmBackdrop') closeDeactivateModal();
+  }
+
+  async function executeDeactivateVendor() {
+    if (!pendingDeactivateVendorId) return;
+
+    try {
+      const response = await fetch(`/api/vendors/${pendingDeactivateVendorId}/toggle-status/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+      });
+
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.detail || errJson.error || 'Failed to update vendor status');
+      }
+
+      const resData = await response.json();
+      closeDeactivateModal();
+
+      if (typeof showToast === 'function') {
+        showToast(resData.message || 'Vendor status updated successfully', true);
+      }
+
+      loadVendors();
+    } catch (err) {
+      console.error(err);
+      if (typeof showToast === 'function') {
+        showToast(err.message || 'Error updating vendor status', false);
+      }
+    }
+  }
+
+  // Initial load
+  document.addEventListener('DOMContentLoaded', () => {
+    loadVendors();
+  });
+</script>
+{% endblock %}

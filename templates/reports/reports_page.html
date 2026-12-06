@@ -1,0 +1,994 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load platform_tags %}
+
+{% block title %}Reports & Export | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='reports' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Reports & Export' %}
+
+    <main class="app-main-content">
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+      <!-- SECTION: REPORTS & EXPORT -->
+      <div id="sectionReports">
+        {% if user.role == 'VIEWER' and not user.is_superuser %}
+        <style>
+          .reports-global-export-group,
+          .btn-export-action,
+          .btn-export-pill {
+            display: none !important;
+          }
+        </style>
+        {% endif %}
+        <!-- 1. REPORT PAGE HEADER & GLOBAL EXPORT ACTIONS -->
+        <div class="reports-header-section">
+          <div class="reports-header-title-block">
+            <h1 class="page-title">Reports</h1>
+            <p class="page-subtitle">Financial and operational insights from your invoices</p>
+          </div>
+
+          <!-- Compact Global Export Actions -->
+          <div class="reports-global-export-group">
+            <span class="export-label">Export Invoices:</span>
+            <div class="btn-group-export">
+              <button type="button" class="btn-export-pill btn-export-csv" id="btnExportInvoicesCsv" onclick="exportReport('invoices', 'csv', this)" title="Export CSV">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>CSV</span>
+              </button>
+              <button type="button" class="btn-export-pill btn-export-excel" id="btnExportInvoicesXlsx" onclick="exportReport('invoices', 'xlsx', this)" title="Export Excel (.xlsx)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="16" y2="17"></line></svg>
+                <span>Excel</span>
+              </button>
+              <button type="button" class="btn-export-pill btn-export-pdf" id="btnExportInvoicesPdf" onclick="exportReport('invoices', 'pdf', this)" title="Export PDF">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><path d="M9 15h6"></path></svg>
+                <span>PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. COMPACT DATE FILTERS BAR -->
+        <div class="reports-filter-bar">
+          <div class="reports-filter-left">
+            <span class="filter-label">Date Range:</span>
+            <div class="reports-preset-group" id="reportsPresetGroup">
+              <button type="button" class="btn-report-preset" onclick="setReportsPreset('today', this)">Today</button>
+              <button type="button" class="btn-report-preset" onclick="setReportsPreset('week', this)">This Week</button>
+              <button type="button" class="btn-report-preset active" onclick="setReportsPreset('month', this)">This Month</button>
+              <button type="button" class="btn-report-preset" onclick="setReportsPreset('last_month', this)">Last Month</button>
+              <button type="button" class="btn-report-preset" onclick="setReportsPreset('year', this)">This Year</button>
+              <button type="button" class="btn-report-preset" onclick="setReportsPreset('all', this)">All Time</button>
+            </div>
+          </div>
+
+          <div class="reports-filter-right">
+            <div class="reports-date-inputs">
+              <div class="date-range-block">
+                <input type="date" id="reportsDateFrom" class="reports-date-input" title="From Date" aria-label="From Date">
+                <span class="date-range-sep">to</span>
+                <input type="date" id="reportsDateTo" class="reports-date-input" title="To Date" aria-label="To Date">
+              </div>
+              <button type="button" class="btn-report-apply" onclick="applyReportsCustomDate()">Apply</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Multi-Currency Information Banner (shown dynamically when multiple currencies exist) -->
+        <div id="reportsMultiCurrencyBanner" style="display: none; padding: 12px 18px; border-radius: var(--radius-md); background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.85rem; margin-bottom: 22px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-weight: 700;">Multi-Currency Portfolio:</span>
+            <span id="reportsMultiCurrencyText">Currencies are segregated to ensure accounting precision.</span>
+          </div>
+        </div>
+
+        <!-- Loading Skeleton for Reports -->
+        <div id="reportsLoadingSkeleton" style="display: none; padding: 40px 20px; text-align: center;">
+          <div style="display: inline-block; width: 40px; height: 40px; border: 3px solid #e2e8f0; border-top-color: var(--accent-primary); border-radius: 50%; animation: spinRefresh 0.8s linear infinite; margin-bottom: 12px;"></div>
+          <div style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;">Generating financial reports...</div>
+        </div>
+
+        <!-- Reports Content Container -->
+        <div id="reportsContentArea">
+          <!-- ========================================================
+               SECTION 1 — FINANCIAL OVERVIEW
+               ======================================================== -->
+          <section class="reports-section" id="repSectionFinancialOverview">
+            <div class="reports-section-header">
+              <div>
+                <h2 class="reports-section-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                  <span>Financial Overview</span>
+                </h2>
+                <p class="reports-section-subtitle">Key balance metrics, settled amounts, and portfolio distribution for the period</p>
+              </div>
+            </div>
+
+            <!-- Top 5 Prominent Financial KPIs -->
+            <div class="reports-kpi-grid">
+              <!-- 1. Total Invoices -->
+              <div class="kpi-card" style="cursor: default;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <span style="font-size: 0.775rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Total Invoices</span>
+                  <span style="font-size: 1.1rem;">📄</span>
+                </div>
+                <div id="repValTotalInvoices" style="font-size: 1.65rem; font-weight: 800; color: var(--text-primary); font-family: var(--font-display);">0</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">In selected period</div>
+              </div>
+
+              <!-- 2. Total Amount (Prominent Emphasis) -->
+              <div class="kpi-card reports-kpi-featured" style="cursor: default;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <span style="font-size: 0.775rem; font-weight: 700; color: #4f46e5; text-transform: uppercase;">Total Amount</span>
+                  <span style="font-size: 1.1rem;">💰</span>
+                </div>
+                <div id="repValTotalAmount" style="font-size: 1.75rem; font-weight: 800; color: #4338ca; font-family: var(--font-display);">{{ default_currency|currency_symbol }}0.00</div>
+                <div id="repSubAmountDetails" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Subtotal: {{ default_currency|currency_symbol }}0.00</div>
+              </div>
+
+              <!-- 3. Paid -->
+              <div class="kpi-card" style="cursor: default; border-left: 4px solid #10b981;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <span style="font-size: 0.775rem; font-weight: 700; color: #047857; text-transform: uppercase;">Paid Amount</span>
+                  <span style="font-size: 1.1rem;">✅</span>
+                </div>
+                <div id="repValPaidAmount" style="font-size: 1.65rem; font-weight: 800; color: #047857; font-family: var(--font-display);">{{ default_currency|currency_symbol }}0.00</div>
+                <div id="repValPaidCount" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">0 invoices paid</div>
+              </div>
+
+              <!-- 4. Outstanding -->
+              <div class="kpi-card" style="cursor: default; border-left: 4px solid #f59e0b;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <span style="font-size: 0.775rem; font-weight: 700; color: #b45309; text-transform: uppercase;">Outstanding</span>
+                  <span style="font-size: 1.1rem;">⏳</span>
+                </div>
+                <div id="repValOutstandingAmount" style="font-size: 1.65rem; font-weight: 800; color: #b45309; font-family: var(--font-display);">{{ default_currency|currency_symbol }}0.00</div>
+                <div id="repValOutstandingCount" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">0 unpaid invoices</div>
+              </div>
+
+              <!-- 5. Overdue (Prominent Alert) -->
+              <div class="kpi-card" style="cursor: default; border-left: 4px solid #ef4444;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <span style="font-size: 0.775rem; font-weight: 700; color: #b91c1c; text-transform: uppercase;">Overdue Amount</span>
+                  <span style="font-size: 1.1rem;">🚨</span>
+                </div>
+                <div id="repValOverdueAmount" style="font-size: 1.65rem; font-weight: 800; color: #b91c1c; font-family: var(--font-display);">{{ default_currency|currency_symbol }}0.00</div>
+                <div id="repValOverdueCount" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">0 past due date</div>
+              </div>
+            </div>
+
+            <!-- Secondary Financial Summary: Tax & Discount, Average Invoice -->
+            <div class="reports-secondary-kpi-grid">
+              <div class="reports-secondary-kpi-card">
+                <div class="sec-kpi-meta">
+                  <div class="sec-kpi-label">Tax &amp; Discount</div>
+                  <div id="repValDiscountDetails" class="sec-kpi-sub">Tax: {{ default_currency|currency_symbol }}0.00 | Discount: {{ default_currency|currency_symbol }}0.00</div>
+                </div>
+                <div id="repValTaxAmount" class="sec-kpi-val">{{ default_currency|currency_symbol }}0.00</div>
+              </div>
+
+              <div class="reports-secondary-kpi-card">
+                <div class="sec-kpi-meta">
+                  <div class="sec-kpi-label">Average Invoice</div>
+                  <div class="sec-kpi-sub">Mean invoice value in period</div>
+                </div>
+                <div id="repValAvgAmount" class="sec-kpi-val">{{ default_currency|currency_symbol }}0.00</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================
+               SECTION 2 — INVOICE PERFORMANCE
+               ======================================================== -->
+          <section class="reports-section" id="repSectionPerformance">
+            <div class="reports-section-header">
+              <div>
+                <h2 class="reports-section-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                  <span>Invoice Performance</span>
+                </h2>
+                <p class="reports-section-subtitle">Workflow status distribution, settlement rates, and overdue receivables audit</p>
+              </div>
+            </div>
+
+            <!-- 1. Invoice Status Report -->
+            <div class="reports-card-section">
+              <div class="reports-card-header">
+                <div class="header-info">
+                  <h3>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    <span>Invoice Status Report</span>
+                  </h3>
+                  <p class="header-desc">Counts and monetary exposure grouped by workflow state</p>
+                </div>
+              </div>
+              <div class="reports-status-pill-grid" id="reportsStatusGrid">
+                <!-- Rendered via JS -->
+              </div>
+            </div>
+
+            <!-- 2. Payment Report -->
+            <div class="reports-card-section">
+              <div class="reports-card-header">
+                <div class="header-info">
+                  <h3>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                    <span>Payment Report</span>
+                  </h3>
+                  <p class="header-desc">Settlement rates, paid amounts, and payment breakdown</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn-export-action btn-export-csv" onclick="exportReport('payments', 'csv', this)" title="Export CSV">CSV</button>
+                  <button type="button" class="btn-export-action btn-export-excel" onclick="exportReport('payments', 'xlsx', this)" title="Export Excel">Excel</button>
+                  <button type="button" class="btn-export-action btn-export-pdf" onclick="exportReport('payments', 'pdf', this)" title="Export PDF">PDF</button>
+                </div>
+              </div>
+              <div style="padding: 18px 20px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px;" id="reportsPaymentStatsCards">
+                  <!-- Payment Cards -->
+                </div>
+                <div class="reports-table-container">
+                  <table class="reports-table" id="reportsPaymentTable" data-paginate="true">
+                    <thead>
+                      <tr>
+                        <th>Payment Status</th>
+                        <th style="text-align: center;">Invoice Count</th>
+                        <th style="text-align: right;">Total Amount</th>
+                        <th style="text-align: right;">Average Amount</th>
+                        <th style="text-align: right;">Percentage of Total</th>
+                      </tr>
+                    </thead>
+                    <tbody id="reportsPaymentTableBody">
+                      <!-- Payment Rows -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Overdue Invoices Audit (High Visual Priority) -->
+            <div class="reports-card-section prominent-audit">
+              <div class="reports-card-header">
+                <div class="header-info">
+                  <h3>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span>Overdue Invoices Audit</span>
+                    <span style="font-size: 0.725rem; font-weight: 700; background: #fee2e2; color: #b91c1c; padding: 2px 8px; border-radius: 9999px;">Action Required</span>
+                  </h3>
+                  <p class="header-desc">Past-due invoices requiring immediate collection or settlement attention</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn-export-action btn-export-csv" onclick="exportReport('overdue', 'csv', this)" title="Export CSV">CSV</button>
+                  <button type="button" class="btn-export-action btn-export-excel" onclick="exportReport('overdue', 'xlsx', this)" title="Export Excel">Excel</button>
+                  <button type="button" class="btn-export-action btn-export-pdf" onclick="exportReport('overdue', 'pdf', this)" title="Export PDF">PDF</button>
+                </div>
+              </div>
+              <div class="reports-table-container">
+                <table class="reports-table" id="reportsOverdueTable" data-paginate="true">
+                  <thead>
+                    <tr>
+                      <th>Invoice #</th>
+                      <th>Vendor</th>
+                      <th>Invoice Date</th>
+                      <th>Due Date</th>
+                      <th style="text-align: center;">Days Overdue</th>
+                      <th style="text-align: right;">Total Amount</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportsOverdueTableBody">
+                    <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading overdue invoices...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================
+               SECTION 3 — VENDOR & TAX ANALYSIS
+               ======================================================== -->
+          <section class="reports-section" id="repSectionVendorTax">
+            <div class="reports-section-header">
+              <div>
+                <h2 class="reports-section-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                  <span>Vendor &amp; Tax Analysis</span>
+                </h2>
+                <p class="reports-section-subtitle">Supplier spending distribution, tax liability tiers, and multi-currency portfolio</p>
+              </div>
+            </div>
+
+            <!-- 1. Vendor Spending Report -->
+            <div class="reports-card-section">
+              <div class="reports-card-header">
+                <div class="header-info">
+                  <h3>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Vendor Spending Report</span>
+                  </h3>
+                  <p class="header-desc">Spending totals, invoice counts, and payment status per supplier</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn-export-action btn-export-csv" onclick="exportReport('vendors', 'csv', this)" title="Export CSV">CSV</button>
+                  <button type="button" class="btn-export-action btn-export-excel" onclick="exportReport('vendors', 'xlsx', this)" title="Export Excel">Excel</button>
+                  <button type="button" class="btn-export-action btn-export-pdf" onclick="exportReport('vendors', 'pdf', this)" title="Export PDF">PDF</button>
+                </div>
+              </div>
+              <div class="reports-table-container">
+                <table class="reports-table" id="reportsVendorTable" data-paginate="true">
+                  <thead>
+                    <tr>
+                      <th>Vendor</th>
+                      <th style="text-align: center;">Invoices</th>
+                      <th style="text-align: right;">Total Amount</th>
+                      <th style="text-align: right;">Paid Amount</th>
+                      <th style="text-align: right;">Outstanding Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportsVendorTableBody">
+                    <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading vendor spending data...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 2. Tax Report & Rate Breakdown -->
+            <div class="reports-card-section">
+              <div class="reports-card-header">
+                <div class="header-info">
+                  <h3>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    <span>Tax Report &amp; Rate Breakdown</span>
+                  </h3>
+                  <p class="header-desc">Tax liabilities, taxable subtotals, and rate tiers</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <button type="button" class="btn-export-action btn-export-csv" onclick="exportReport('tax', 'csv', this)" title="Export CSV">CSV</button>
+                  <button type="button" class="btn-export-action btn-export-excel" onclick="exportReport('tax', 'xlsx', this)" title="Export Excel">Excel</button>
+                  <button type="button" class="btn-export-action btn-export-pdf" onclick="exportReport('tax', 'pdf', this)" title="Export PDF">PDF</button>
+                </div>
+              </div>
+              <div class="reports-table-container">
+                <table class="reports-table" id="reportsTaxTable" data-paginate="true">
+                  <thead>
+                    <tr>
+                      <th>Tax Rate (%)</th>
+                      <th style="text-align: center;">Line Items</th>
+                      <th style="text-align: right;">Taxable Subtotal</th>
+                      <th style="text-align: right;">Tax Amount</th>
+                      <th style="text-align: right;">Gross Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportsTaxTableBody">
+                    <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading tax report data...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Tax Components Breakdown (CGST, SGST, IGST, VAT, etc.) -->
+              <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border-subtle);">
+                <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                  <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-primary);"></span>
+                  <span>Tax Components Breakdown (CGST, SGST, IGST, VAT, etc.)</span>
+                </div>
+                <div class="reports-table-container">
+                  <table class="reports-table" id="reportsTaxComponentTable">
+                    <thead>
+                      <tr>
+                        <th>Tax Type</th>
+                        <th style="text-align: center;">Component Count</th>
+                        <th style="text-align: right;">Taxable Amount</th>
+                        <th style="text-align: right;">Total Tax Collected</th>
+                      </tr>
+                    </thead>
+                    <tbody id="reportsTaxComponentTableBody">
+                      <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 18px;">Loading component breakdown...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================
+               SECTION 4 — AI PROCESSING QUALITY
+               ======================================================== -->
+          <section class="reports-section" id="repSectionAiQuality">
+            <div class="reports-section-header">
+              <div>
+                <h2 class="reports-section-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+                  <span>AI Processing Quality</span>
+                </h2>
+                <p class="reports-section-subtitle">OCR confidence telemetry, anomaly detection, and document integrity metrics</p>
+              </div>
+            </div>
+
+            <div class="reports-card-section">
+              <div class="reports-card-header">
+                <div class="header-info">
+                  <h3>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+                    <span>AI Processing &amp; Validation Quality Report</span>
+                  </h3>
+                  <p class="header-desc">Automated extraction accuracy, anomaly detection, and document validation health</p>
+                </div>
+              </div>
+              <div style="padding: 18px 20px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;" id="reportsAiStatsGrid">
+                  <!-- AI Cards rendered via JS -->
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // REPORTS & EXPORT ENGINE
+  // ==========================================
+  let currentReportsPreset = 'month';
+  let reportsDateFrom = '';
+  let reportsDateTo = '';
+  let isReportsLoading = false;
+  let cachedReportsData = null;
+
+  // Currency Formatter Utility
+  function formatCurrency(val, currency) {
+    if (val === null || val === undefined || isNaN(val)) val = 0;
+    const num = Number(val);
+    const curr = currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD';
+    const symbolMap = {
+      'USD': '$',
+      'EUR': '€',
+      'GBP': '£',
+      'INR': '₹',
+      'CAD': 'CA$',
+      'AUD': 'A$'
+    };
+    const sym = symbolMap[String(curr).toUpperCase()] || (curr ? (curr + ' ') : '$');
+    return `${sym}${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function setReportsPreset(preset, btn) {
+    currentReportsPreset = preset;
+    const btnGroup = document.getElementById('reportsPresetGroup');
+    if (btnGroup) {
+      btnGroup.querySelectorAll('.btn-report-preset').forEach(b => b.classList.remove('active'));
+    }
+    if (btn) {
+      btn.classList.add('active');
+    } else if (btnGroup) {
+      // Find matching button by text
+      const map = {
+        'today': 'Today',
+        'week': 'This Week',
+        'month': 'This Month',
+        'last_month': 'Last Month',
+        'year': 'This Year',
+        'all': 'All Time'
+      };
+      const text = map[preset];
+      if (text) {
+        btnGroup.querySelectorAll('.btn-report-preset').forEach(b => {
+          if (b.textContent.trim() === text) b.classList.add('active');
+        });
+      }
+    }
+
+    const fromInput = document.getElementById('reportsDateFrom');
+    const toInput = document.getElementById('reportsDateTo');
+
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const formatDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    if (preset === 'today') {
+      const todayStr = formatDate(now);
+      reportsDateFrom = todayStr;
+      reportsDateTo = todayStr;
+    } else if (preset === 'week') {
+      const day = now.getDay();
+      const diffToMonday = (day === 0 ? -6 : 1) - day;
+      const monday = new Date(now);
+      monday.setDate(now.getDate() + diffToMonday);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      reportsDateFrom = formatDate(monday);
+      reportsDateTo = formatDate(sunday);
+    } else if (preset === 'month') {
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      reportsDateFrom = formatDate(firstDay);
+      reportsDateTo = formatDate(lastDay);
+    } else if (preset === 'last_month') {
+      const firstDay = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const lastDay = new Date(now.getFullYear(), now.getMonth(), 0);
+      reportsDateFrom = formatDate(firstDay);
+      reportsDateTo = formatDate(lastDay);
+    } else if (preset === 'year') {
+      const firstDay = new Date(now.getFullYear(), 0, 1);
+      const lastDay = new Date(now.getFullYear(), 11, 31);
+      reportsDateFrom = formatDate(firstDay);
+      reportsDateTo = formatDate(lastDay);
+    } else if (preset === 'all') {
+      reportsDateFrom = '';
+      reportsDateTo = '';
+    }
+
+    if (fromInput) fromInput.value = reportsDateFrom;
+    if (toInput) toInput.value = reportsDateTo;
+
+    loadReportsData();
+  }
+
+  function applyReportsCustomDate() {
+    const fromInput = document.getElementById('reportsDateFrom');
+    const toInput = document.getElementById('reportsDateTo');
+    reportsDateFrom = fromInput ? fromInput.value : '';
+    reportsDateTo = toInput ? toInput.value : '';
+    currentReportsPreset = 'custom';
+
+    const btnGroup = document.getElementById('reportsPresetGroup');
+    if (btnGroup) {
+      btnGroup.querySelectorAll('.btn-report-preset').forEach(b => b.classList.remove('active'));
+    }
+
+    loadReportsData();
+  }
+
+  async function loadReportsData() {
+    if (isReportsLoading) return;
+
+    const skeletonEl = document.getElementById('reportsLoadingSkeleton');
+    const contentArea = document.getElementById('reportsContentArea');
+
+    if (skeletonEl) skeletonEl.style.display = 'block';
+    if (contentArea) contentArea.style.display = 'none';
+    isReportsLoading = true;
+
+    let queryParams = new URLSearchParams();
+    if (reportsDateFrom) queryParams.set('date_from', reportsDateFrom);
+    if (reportsDateTo) queryParams.set('date_to', reportsDateTo);
+
+    try {
+      const response = await fetch(`/api/reports/overview/?${queryParams.toString()}`);
+      if (!response.ok) throw new Error('Failed to fetch reports overview');
+      const data = await response.json();
+      cachedReportsData = data;
+
+      if (skeletonEl) skeletonEl.style.display = 'none';
+      if (contentArea) contentArea.style.display = 'block';
+
+      renderReportsDashboard(data);
+    } catch (err) {
+      console.error('Error loading reports:', err);
+      if (skeletonEl) skeletonEl.style.display = 'none';
+      if (contentArea) contentArea.style.display = 'block';
+      if (typeof showToast === 'function') {
+        showToast('Error loading reports data', false);
+      }
+    } finally {
+      isReportsLoading = false;
+    }
+  }
+
+  function renderReportsDashboard(data) {
+    if (!data) return;
+
+    const summary = data.summary || {};
+    const primary = summary.primary_summary || summary;
+    const defaultCurrency = (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || summary.primary_currency || primary.currency || 'USD';
+
+    // 1. Multi-Currency Banner
+    const multiCurBanner = document.getElementById('reportsMultiCurrencyBanner');
+    const multiCurText = document.getElementById('reportsMultiCurrencyText');
+    const currencyKeys = summary.currencies ? Object.keys(summary.currencies) : [];
+    if (currencyKeys.length > 1) {
+      if (multiCurBanner && multiCurText) {
+        multiCurBanner.style.display = 'block';
+        const parts = currencyKeys.map(c => {
+          const cData = summary.currencies[c];
+          const count = cData.count ?? cData.total_invoices ?? 0;
+          let text = `<strong>${c}</strong>: ${formatCurrency(cData.total_amount, c)} (${count} inv)`;
+          if (c !== defaultCurrency && cData.converted_total_amount) {
+            text += ` &rarr; <strong>${formatCurrency(cData.converted_total_amount, defaultCurrency)}</strong>`;
+          }
+          return text;
+        });
+        multiCurText.innerHTML = parts.join(' &bull; ');
+      }
+    } else {
+      if (multiCurBanner) multiCurBanner.style.display = 'none';
+    }
+
+    // 2. Financial Overview KPIs
+    const setElText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setElText('repValTotalInvoices', summary.total_invoices ?? 0);
+
+    const totalAmt = primary.total_amount ?? summary.total_amount ?? 0;
+    const subtotalAmt = primary.total_subtotal ?? summary.total_subtotal ?? 0;
+    setElText('repValTotalAmount', formatCurrency(totalAmt, defaultCurrency));
+    setElText('repSubAmountDetails', `Subtotal: ${formatCurrency(subtotalAmt, defaultCurrency)}`);
+
+    const paidAmt = primary.paid_amount ?? summary.paid_amount ?? 0;
+    const paidCount = summary.paid_invoices_count ?? primary.count ?? 0;
+    setElText('repValPaidAmount', formatCurrency(paidAmt, defaultCurrency));
+    setElText('repValPaidCount', `${paidCount} invoices paid`);
+
+    const outstandingAmt = primary.outstanding_amount ?? summary.outstanding_amount ?? 0;
+    const outstandingCount = summary.outstanding_invoices_count ?? primary.outstanding_count ?? 0;
+    setElText('repValOutstandingAmount', formatCurrency(outstandingAmt, defaultCurrency));
+    setElText('repValOutstandingCount', `${outstandingCount} unpaid invoice${outstandingCount === 1 ? '' : 's'}`);
+
+    const overdueAmt = primary.overdue_amount ?? summary.overdue_amount ?? 0;
+    const overdueCount = summary.overdue_invoices_count ?? primary.overdue_count ?? 0;
+    setElText('repValOverdueAmount', formatCurrency(overdueAmt, defaultCurrency));
+    setElText('repValOverdueCount', `${overdueCount} past due date`);
+
+    const taxAmt = primary.total_tax ?? summary.total_tax ?? 0;
+    const discountAmt = primary.total_discount ?? summary.total_discount ?? 0;
+    setElText('repValTaxAmount', formatCurrency(taxAmt, defaultCurrency));
+    setElText('repValDiscountDetails', `Tax: ${formatCurrency(taxAmt, defaultCurrency)} | Discount: ${formatCurrency(discountAmt, defaultCurrency)}`);
+
+    const avgAmt = primary.avg_amount ?? summary.average_invoice_amount ?? (summary.total_invoices > 0 ? (totalAmt / summary.total_invoices) : 0);
+    setElText('repValAvgAmount', formatCurrency(avgAmt, defaultCurrency));
+
+    // 3. Invoice Status Report Grid
+    const statusGrid = document.getElementById('reportsStatusGrid');
+    if (statusGrid) {
+      const statuses = data.status_breakdown || [];
+      if (statuses.length === 0) {
+        statusGrid.innerHTML = `<div class="reports-empty-state" style="grid-column: 1 / -1;">No status records found for the selected period.</div>`;
+      } else {
+        statusGrid.innerHTML = statuses.map(st => {
+          let amount = (st.total_amount !== undefined && st.total_amount !== null) ? Number(st.total_amount) : undefined;
+          if (amount === undefined && st.currencies) {
+            amount = Object.values(st.currencies).reduce((sum, v) => sum + Number(v || 0), 0);
+          }
+          if (amount === undefined || isNaN(amount)) amount = 0;
+
+          const totalInvoices = summary.total_invoices || 0;
+          const pct = st.percentage !== undefined ? st.percentage : (totalInvoices > 0 ? Math.round((st.count / totalInvoices) * 100) : 0);
+          const statusLabel = st.status_display || st.label || st.status;
+          const statusKey = (st.status || '').toLowerCase().replace(/_/g, '-');
+
+          let origSubtext = '';
+          if (st.is_converted && st.original_currency && st.original_currency !== defaultCurrency && st.original_amount) {
+            origSubtext = `<div style="font-size: 0.70rem; color: var(--text-muted); opacity: 0.85; margin-top: 2px;">orig ${formatCurrency(st.original_amount, st.original_currency)}</div>`;
+          }
+
+          return `
+            <div class="reports-status-pill">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="badge-status status-${statusKey}">${escapeHtml(statusLabel)}</span>
+                <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">${st.count}</span>
+              </div>
+              <div style="font-size: 1.15rem; font-weight: 800; color: var(--text-primary); margin-top: 4px;">
+                ${formatCurrency(amount, defaultCurrency)}
+              </div>
+              <div style="font-size: 0.725rem; color: var(--text-muted);">${pct}% of total</div>
+              ${origSubtext}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // 4. Payment Report
+    const payStats = document.getElementById('reportsPaymentStatsCards');
+    const payBody = document.getElementById('reportsPaymentTableBody');
+    const payData = data.payment_report || data.payments_summary || {};
+
+    let paidCountVal = payData.paid_invoices_count ?? payData.paid_count ?? 0;
+    let unpaidCountVal = payData.unpaid_invoices_count ?? payData.unpaid_count ?? 0;
+    let totalPayInvoices = paidCountVal + unpaidCountVal;
+    let paidRate = totalPayInvoices > 0 ? ((paidCountVal / totalPayInvoices) * 100).toFixed(1) : 0;
+    let paidTotalAmt = (payData.paid_amount !== undefined && payData.paid_amount !== null) ? Number(payData.paid_amount) : (primary.paid_amount ?? summary.paid_amount ?? 0);
+    let unpaidTotalAmt = (payData.outstanding_amount !== undefined && payData.outstanding_amount !== null) ? Number(payData.outstanding_amount) : ((payData.unpaid_amount !== undefined && payData.unpaid_amount !== null) ? Number(payData.unpaid_amount) : (primary.outstanding_amount ?? summary.outstanding_amount ?? 0));
+
+    if (payData.currencies) {
+      let pSum = 0;
+      let uSum = 0;
+      Object.values(payData.currencies).forEach(c => {
+        if (c.paid) pSum += Number(c.paid.converted_total ?? c.paid.total ?? 0);
+        if (c.unpaid) uSum += Number(c.unpaid.converted_total ?? c.unpaid.total ?? 0);
+      });
+      if ((!paidTotalAmt || isNaN(paidTotalAmt)) && pSum > 0) paidTotalAmt = pSum;
+      if ((!unpaidTotalAmt || isNaN(unpaidTotalAmt)) && uSum > 0) unpaidTotalAmt = uSum;
+    }
+
+    let avgPaid = paidCountVal > 0 ? (paidTotalAmt / paidCountVal) : 0;
+    let avgUnpaid = unpaidCountVal > 0 ? (unpaidTotalAmt / unpaidCountVal) : 0;
+
+    let unpaidOrigNote = '';
+    if (payData.currencies) {
+      const foreignUnpaid = Object.values(payData.currencies).filter(c => c.currency !== defaultCurrency && c.unpaid && c.unpaid.total > 0);
+      if (foreignUnpaid.length > 0) {
+        unpaidOrigNote = `<div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 2px;">orig ${foreignUnpaid.map(c => formatCurrency(c.unpaid.total, c.currency)).join(', ')}</div>`;
+      }
+    }
+
+    if (payStats) {
+      payStats.innerHTML = `
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Settlement Rate</div>
+          <div style="font-size: 1.45rem; font-weight: 800; color: #059669; font-family: var(--font-display);">${paidRate}%</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">${paidCountVal} of ${totalPayInvoices} settled</div>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Total Settled</div>
+          <div style="font-size: 1.45rem; font-weight: 800; color: #047857; font-family: var(--font-display);">${formatCurrency(paidTotalAmt, defaultCurrency)}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Avg payment: ${formatCurrency(avgPaid, defaultCurrency)}</div>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 14px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Pending Invoices</div>
+          <div style="font-size: 1.45rem; font-weight: 800; color: #b45309; font-family: var(--font-display);">${formatCurrency(unpaidTotalAmt, defaultCurrency)}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">${unpaidCountVal} unpaid invoice${unpaidCountVal === 1 ? '' : 's'}</div>
+          ${unpaidOrigNote}
+        </div>
+      `;
+    }
+
+    if (payBody) {
+      if (totalPayInvoices === 0) {
+        payBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">No payment activity for the selected period.</td></tr>`;
+      } else {
+        payBody.innerHTML = `
+          <tr>
+            <td style="font-weight: 600;"><span class="badge-status status-paid">PAID</span></td>
+            <td style="text-align: center;">${paidCountVal}</td>
+            <td style="text-align: right; font-weight: 700; color: #047857;">${formatCurrency(paidTotalAmt, defaultCurrency)}</td>
+            <td style="text-align: right;">${formatCurrency(avgPaid, defaultCurrency)}</td>
+            <td style="text-align: right; font-weight: 600;">${paidRate}%</td>
+          </tr>
+          <tr>
+            <td style="font-weight: 600;"><span class="badge-status status-pending">UNPAID / PENDING</span></td>
+            <td style="text-align: center;">${unpaidCountVal}</td>
+            <td style="text-align: right; font-weight: 700; color: #b45309;">
+              ${formatCurrency(unpaidTotalAmt, defaultCurrency)}
+              ${unpaidOrigNote}
+            </td>
+            <td style="text-align: right;">${formatCurrency(avgUnpaid, defaultCurrency)}</td>
+            <td style="text-align: right; font-weight: 600;">${(100 - Number(paidRate)).toFixed(1)}%</td>
+          </tr>
+        `;
+      }
+    }
+
+    // 5. Overdue Invoices Table
+    const overdueBody = document.getElementById('reportsOverdueTableBody');
+    if (overdueBody) {
+      const overdueList = data.overdue_invoices || [];
+      if (overdueList.length === 0) {
+        overdueBody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; color: #059669; padding: 30px; font-weight: 600;">
+              <div style="display: inline-flex; align-items: center; gap: 8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                <span>No overdue invoices found for this date range! All accounts are current.</span>
+              </div>
+            </td>
+          </tr>`;
+      } else {
+        overdueBody.innerHTML = overdueList.map(o => {
+          let origNote = '';
+          if (o.is_converted && o.original_currency && o.original_currency !== defaultCurrency && o.original_amount) {
+            origNote = `<div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 2px;">orig ${formatCurrency(o.original_amount, o.original_currency)}</div>`;
+          }
+          return `
+          <tr>
+            <td style="font-weight: 700;">
+              <a href="/invoices/${o.id}/" style="color: var(--accent-primary); text-decoration: none;">${escapeHtml(o.invoice_number)}</a>
+            </td>
+            <td>${escapeHtml(o.vendor_name)}</td>
+            <td>${escapeHtml(o.invoice_date || '-')}</td>
+            <td><strong style="color: #b91c1c;">${escapeHtml(o.due_date || '-')}</strong></td>
+            <td style="text-align: center;"><span style="display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: #fee2e2; color: #b91c1c;">${o.days_overdue} days</span></td>
+            <td style="text-align: right; font-weight: 700; color: #b91c1c;">
+              ${formatCurrency(o.total_amount, defaultCurrency)}
+              ${origNote}
+            </td>
+            <td><span class="badge-status status-${(o.status || '').toLowerCase().replace(/_/g, '-')}">${escapeHtml(o.status)}</span></td>
+          </tr>
+        `;
+        }).join('');
+      }
+    }
+
+    // 6. Vendor Spending Table
+    const vendorBody = document.getElementById('reportsVendorTableBody');
+    if (vendorBody) {
+      const vendors = data.vendor_spending || [];
+      if (vendors.length === 0) {
+        vendorBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 28px;">No vendor spending recorded for the selected period.</td></tr>`;
+      } else {
+        vendorBody.innerHTML = vendors.map(v => {
+          let origNote = '';
+          if (v.is_converted && v.original_currency && v.original_currency !== defaultCurrency && v.original_total) {
+            origNote = `<div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">orig ${formatCurrency(v.original_total, v.original_currency)}</div>`;
+          }
+          return `
+          <tr>
+            <td style="font-weight: 600; color: var(--text-primary);">
+              ${escapeHtml(v.vendor_name)}
+              ${origNote}
+            </td>
+            <td style="text-align: center;"><span class="tab-badge">${v.invoice_count}</span></td>
+            <td style="text-align: right; font-weight: 700; color: var(--text-primary);">${formatCurrency(v.total_amount, defaultCurrency)}</td>
+            <td style="text-align: right; color: #059669; font-weight: 600;">${formatCurrency(v.paid_amount, defaultCurrency)}</td>
+            <td style="text-align: right; color: #b45309; font-weight: 600;">${formatCurrency(v.outstanding_amount, defaultCurrency)}</td>
+          </tr>
+        `;
+        }).join('');
+      }
+    }
+
+    // 7. Tax Report Table
+    const taxBody = document.getElementById('reportsTaxTableBody');
+    if (taxBody) {
+      const taxRates = (data.tax_report && data.tax_report.rate_breakdown) || (data.tax_summary && data.tax_summary.rate_breakdown) || [];
+      if (taxRates.length === 0) {
+        taxBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 28px;">No tax item breakdowns found for the selected period.</td></tr>`;
+      } else {
+        taxBody.innerHTML = taxRates.map(t => {
+          let origNote = '';
+          if (t.is_converted && t.original_currency && t.original_currency !== defaultCurrency && t.original_total) {
+            origNote = `<div style="font-size: 0.70rem; color: var(--text-muted); margin-top: 2px;">orig ${formatCurrency(t.original_total, t.original_currency)}</div>`;
+          }
+          return `
+          <tr>
+            <td>
+              <span class="currency-pill">${t.tax_rate}%</span>
+              ${origNote}
+            </td>
+            <td style="text-align: center;">${t.item_count}</td>
+            <td style="text-align: right;">${formatCurrency(t.taxable_amount ?? t.taxable_subtotal ?? 0, defaultCurrency)}</td>
+            <td style="text-align: right; font-weight: 600; color: #4338ca;">${formatCurrency(t.tax_amount, defaultCurrency)}</td>
+            <td style="text-align: right; font-weight: 700; color: var(--text-primary);">${formatCurrency(t.total_amount, defaultCurrency)}</td>
+          </tr>
+        `;
+        }).join('');
+      }
+    }
+
+    // 7b. Tax Component Breakdown
+    const taxCompBody = document.getElementById('reportsTaxComponentTableBody');
+    if (taxCompBody) {
+      const compBreakdown = (data.tax_report && data.tax_report.component_breakdown) || [];
+      if (compBreakdown.length === 0) {
+        taxCompBody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 18px;">No normalized tax components recorded for the selected period.</td></tr>`;
+      } else {
+        taxCompBody.innerHTML = compBreakdown.map(c => `
+          <tr>
+            <td><span class="currency-pill" style="font-weight: 700; background: #e0e7ff; color: #4338ca;">${escapeHtml(c.tax_type)}</span></td>
+            <td style="text-align: center;">${c.count}</td>
+            <td style="text-align: right;">${formatCurrency(c.total_taxable, defaultCurrency)}</td>
+            <td style="text-align: right; font-weight: 700; color: #4338ca;">${formatCurrency(c.total_tax, defaultCurrency)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // 8. AI Processing Stats
+    const aiStatsGrid = document.getElementById('reportsAiStatsGrid');
+    const aiData = data.ai_processing || {};
+    if (aiStatsGrid) {
+      const invoicesProc = aiData.invoices_processed ?? aiData.total_invoices ?? 0;
+      const avgConf = Number(aiData.average_confidence ?? aiData.avg_confidence ?? 0).toFixed(1);
+      const anomaliesCount = aiData.invoices_with_anomalies ?? aiData.anomalies_count ?? 0;
+      const anomalyRate = aiData.anomaly_rate_percent ?? aiData.anomaly_rate ?? 0;
+      const valIssues = aiData.validation_issues_count ?? (aiData.documents_completed !== undefined ? `${aiData.documents_completed} verified` : 0);
+
+      aiStatsGrid.innerHTML = `
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Invoices Processed</div>
+          <div style="font-size: 1.55rem; font-weight: 800; color: var(--text-primary); font-family: var(--font-display);">${invoicesProc}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">OCR + Gemini Extracted</div>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Avg AI Confidence</div>
+          <div style="font-size: 1.55rem; font-weight: 800; color: #0284c7; font-family: var(--font-display);">${avgConf}%</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Model reliability telemetry</div>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Anomalies Detected</div>
+          <div style="font-size: 1.55rem; font-weight: 800; color: #b45309; font-family: var(--font-display);">${anomaliesCount}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">${anomalyRate}% anomaly rate</div>
+        </div>
+        <div style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 16px 18px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700;">Validation Status</div>
+          <div style="font-size: 1.55rem; font-weight: 800; color: #4f46e5; font-family: var(--font-display);">${valIssues}</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Document pipeline integrity</div>
+        </div>
+      `;
+    }
+
+    // Auto-paginate tables
+    if (typeof paginateTable === 'function') {
+      ['reportsPaymentTable', 'reportsOverdueTable', 'reportsVendorTable', 'reportsTaxTable'].forEach(tblId => {
+        const tbl = document.getElementById(tblId);
+        if (tbl) paginateTable(tbl, 10);
+      });
+    }
+  }
+
+  // File export trigger
+  async function exportReport(reportType, format, triggerBtn) {
+    let originalHtml = '';
+    if (triggerBtn) {
+      originalHtml = triggerBtn.innerHTML;
+      triggerBtn.disabled = true;
+      triggerBtn.innerHTML = `
+        <span style="display:inline-block; width:12px; height:12px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:spinRefresh 0.8s linear infinite;"></span>
+        <span>Exporting...</span>
+      `;
+    }
+
+    let queryParams = new URLSearchParams();
+    queryParams.set('report_type', reportType);
+    queryParams.set('format', format);
+    if (reportsDateFrom) queryParams.set('date_from', reportsDateFrom);
+    if (reportsDateTo) queryParams.set('date_to', reportsDateTo);
+
+    try {
+      const response = await fetch(`/api/reports/export/?${queryParams.toString()}`);
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => null);
+        throw new Error((errJson && errJson.error) || `Export failed (${response.status})`);
+      }
+
+      const disposition = response.headers.get('Content-Disposition');
+      let filename = `${reportType}_report.${format === 'excel' ? 'xlsx' : format}`;
+      if (disposition && disposition.includes('filename=')) {
+        const match = disposition.match(/filename="?([^";]+)"?/);
+        if (match && match[1]) filename = match[1];
+      }
+
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = downloadUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(downloadUrl);
+      a.remove();
+
+      if (typeof showToast === 'function') {
+        showToast(`Exported ${reportType.toUpperCase()} (${format.toUpperCase()}) successfully!`, true);
+      }
+    } catch (err) {
+      console.error('Export Error:', err);
+      if (typeof showToast === 'function') {
+        showToast(err.message || 'Export failed. Please try again.', false);
+      }
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = originalHtml;
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Initial fetch for reports
+    setReportsPreset('month', document.querySelector('.btn-report-preset.active') || document.querySelector('.btn-report-preset'));
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,9 @@
+# Development and End-to-End Testing Dependencies
+# Install with: pip install -r requirements-dev.txt
+
+-r requirements.txt
+
+pytest>=8.0.0
+selenium>=4.20.0
+pytest-html>=4.1.0
+requests>=2.31.0

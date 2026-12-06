@@ -1,0 +1,36 @@
+[Unit]
+Description=AI Invoice Assistant Celery Worker Service
+After=network.target redis.service mysql.service postgresql.service
+
+[Service]
+Type=forking
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/ai_invoice_assistant
+EnvironmentFile=/var/www/ai_invoice_assistant/.env
+ExecStart=/var/www/ai_invoice_assistant/venv/bin/celery multi start worker1 \
+    -A ai_invoice_assistant \
+    --pidfile=/var/run/celery/%n.pid \
+    --logfile=/var/log/celery/%n%I.log \
+    --loglevel=INFO \
+    --concurrency=2 \
+    --max-tasks-per-child=50 \
+    --max-memory-per-child=900000
+ExecStop=/var/www/ai_invoice_assistant/venv/bin/celery multi stopwait worker1 \
+    --pidfile=/var/run/celery/%n.pid
+ExecReload=/var/www/ai_invoice_assistant/venv/bin/celery multi restart worker1 \
+    -A ai_invoice_assistant \
+    --pidfile=/var/run/celery/%n.pid \
+    --logfile=/var/log/celery/%n%I.log \
+    --loglevel=INFO \
+    --concurrency=2
+Restart=always
+RestartSec=5
+
+RuntimeDirectory=celery
+RuntimeDirectoryMode=0755
+LogsDirectory=celery
+LogsDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

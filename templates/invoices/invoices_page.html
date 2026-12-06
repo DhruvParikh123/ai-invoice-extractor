@@ -1,0 +1,2955 @@
+{% extends 'base.html' %}
+{% load static platform_tags %}
+
+{% block title %}Invoices | AI Invoice Assistant{% endblock %}
+
+{% block content %}
+<div class="app-layout" id="appLayout">
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeMobileSidebar()"></div>
+
+  <!-- Persistent / Collapsible Left Sidebar -->
+  {% include 'includes/app_sidebar.html' with active_nav='invoices' %}
+
+  <!-- Main Application Area -->
+  <div class="app-main-area">
+    <!-- Top Header -->
+    {% include 'includes/app_topbar.html' with page_title='Invoices' %}
+
+    <main class="app-main-content">
+      <!-- Messages Display -->
+      {% include 'includes/messages.html' %}
+
+      <!-- SECTION 2: INVOICES TAB -->
+      <div id="sectionInvoices">
+        <form id="globalCsrfForm" style="display:none;" aria-hidden="true">{% csrf_token %}</form>
+        <!-- 1. Page Header -->
+        <div class="inv-page-header">
+          <div class="inv-header-titles">
+            <h1 class="inv-title">Invoices</h1>
+            <p class="inv-subtitle">Manage, search, and review all invoices, line items, and automated audit statuses.
+            </p>
+          </div>
+          <div class="inv-header-actions">
+            {% if user.is_superuser or user.role == 'ADMIN' or user.role == 'FINANCE_MANAGER' or user.role == 'ACCOUNTANT' %}
+            <button type="button" id="btnAddInvoiceModalOpen" class="btn-primary-action" onclick="openAddInvoiceModal()"
+              style="background: linear-gradient(135deg, #4f46e5, #6366f1); border: 1px solid #4338ca; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35); cursor: pointer;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span style="font-weight: 700;">Add Invoice</span>
+            </button>
+
+            <a href="{% url 'document_upload_page' %}" class="btn-primary-action btn-upload-doc"
+              style="background: white; color: var(--text-secondary); border: 1px solid var(--border-subtle); box-shadow: none;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>Upload Document</span>
+            </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 2. Basic Filters Bar -->
+        <div class="inv-basic-filter-card">
+          <!-- Search Input -->
+          <div class="search-input-wrapper inv-basic-search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="invSearchInput" class="search-input"
+              placeholder="Search invoices by #, vendor, or notes..." value="{{ current_filters.search|default:'' }}">
+          </div>
+
+          <!-- Status Dropdown -->
+          <div class="inv-basic-field">
+            <select id="invStatusFilter" class="inv-select inv-basic-select"
+              onchange="handleStatusSelectChange(this.value)">
+              <option value="ALL">All Statuses</option>
+              <option value="DRAFT" {% if current_filters.status == 'DRAFT' %}selected{% endif %}>Draft</option>
+              <option value="PENDING_APPROVAL" {% if current_filters.status == 'PENDING_APPROVAL' %}selected{% endif %}>Pending Approval</option>
+              <option value="APPROVED" {% if current_filters.status == 'APPROVED' %}selected{% endif %}>Approved</option>
+              <option value="REQUEST_CHANGES" {% if current_filters.status == 'REQUEST_CHANGES' %}selected{% endif %}>Request Changes</option>
+              <option value="PAID" {% if current_filters.status == 'PAID' %}selected{% endif %}>Paid</option>
+              <option value="REJECTED" {% if current_filters.status == 'REJECTED' %}selected{% endif %}>Rejected</option>
+            </select>
+          </div>
+
+          <!-- Vendor Dropdown -->
+          <div class="inv-basic-field">
+            <select id="invVendorFilter" class="inv-select inv-basic-select" onchange="applyInvoiceFilters()">
+              <option value="ALL">All Vendors</option>
+              {% for v in vendors %}
+              <option value="{{ v.id }}" {% if current_filters.vendor == v.id|slugify %}selected{% endif %}>{{ v.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Date Preset Dropdown -->
+          <div class="inv-basic-field">
+            <select id="invDatePreset" class="inv-select inv-basic-select" onchange="applyDatePreset(this.value)">
+              <option value="">All Dates / Custom</option>
+              <option value="today" {% if current_filters.date_preset == 'today' %}selected{% endif %}>Today</option>
+              <option value="this_week" {% if current_filters.date_preset == 'this_week' %}selected{% endif %}>This Week</option>
+              <option value="this_month" {% if current_filters.date_preset == 'this_month' %}selected{% endif %}>This Month</option>
+              <option value="last_month" {% if current_filters.date_preset == 'last_month' %}selected{% endif %}>Last Month</option>
+              <option value="this_year" {% if current_filters.date_preset == 'this_year' %}selected{% endif %}>This Year</option>
+            </select>
+          </div>
+
+          <!-- Advanced Filters Toggle Button -->
+          <button type="button" id="btnToggleAdvFilters" class="btn-adv-toggle" onclick="toggleAdvancedFilters()"
+            title="Toggle advanced filters">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+            <span>Advanced Filters</span>
+            <span id="advFilterCountBadge" class="adv-count-badge" style="display: none;">0</span>
+            <span id="advFilterToggleIcon" class="adv-toggle-icon">+</span>
+          </button>
+        </div>
+
+        <!-- 3. Advanced Combined Filters Panel (Collapsed by default) -->
+        <div class="inv-filter-panel" id="invAdvancedFilterPanel" style="display: none;">
+          <!-- Row 1: Invoice & Due Dates -->
+          <div class="inv-adv-row">
+            <!-- Invoice Date: Connected Block (From & To) -->
+            <div class="inv-field-group">
+              <label class="inv-field-label">Invoice Date</label>
+              <div class="date-range-block">
+                <input type="date" id="invDateFrom" class="inv-date-input"
+                  value="{{ current_filters.date_from|default:'' }}" onchange="applyInvoiceFilters()" title="Invoice Date From" aria-label="Invoice Date From">
+                <span class="date-range-sep">to</span>
+                <input type="date" id="invDateTo" class="inv-date-input" value="{{ current_filters.date_to|default:'' }}"
+                  onchange="applyInvoiceFilters()" title="Invoice Date To" aria-label="Invoice Date To">
+              </div>
+            </div>
+
+            <!-- Due Date: Connected Block (From & To) -->
+            <div class="inv-field-group">
+              <label class="inv-field-label">Due Date</label>
+              <div class="date-range-block">
+                <input type="date" id="invDueDateFrom" class="inv-date-input"
+                  value="{{ current_filters.due_date_from|default:'' }}" onchange="applyInvoiceFilters()" title="Due Date From" aria-label="Due Date From">
+                <span class="date-range-sep">to</span>
+                <input type="date" id="invDueDateTo" class="inv-date-input"
+                  value="{{ current_filters.due_date_to|default:'' }}" onchange="applyInvoiceFilters()" title="Due Date To" aria-label="Due Date To">
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Financial, Currency, AI & Status Criteria -->
+          <div class="inv-adv-row inv-adv-row-bordered">
+            <!-- Amount: Min & Max -->
+            <div class="inv-field-group" style="width: 110px;">
+              <label for="invMinAmount" class="inv-field-label">Min Amount</label>
+              <input type="number" id="invMinAmount" class="inv-num-input" placeholder="0.00" step="0.01" min="0"
+                value="{{ current_filters.min_amount|default:'' }}" oninput="applyInvoiceFilters()">
+            </div>
+
+            <div class="inv-field-group" style="width: 110px;">
+              <label for="invMaxAmount" class="inv-field-label">Max Amount</label>
+              <input type="number" id="invMaxAmount" class="inv-num-input" placeholder="Max" step="0.01" min="0"
+                value="{{ current_filters.max_amount|default:'' }}" oninput="applyInvoiceFilters()">
+            </div>
+
+            <!-- Currency -->
+            <div class="inv-field-group" style="width: 110px;">
+              <label for="invCurrencyFilter" class="inv-field-label">Currency</label>
+              <select id="invCurrencyFilter" class="inv-select" onchange="applyInvoiceFilters()">
+                <option value="ALL">All</option>
+                {% for c in used_currencies %}
+                <option value="{{ c }}" {% if current_filters.currency == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- AI Confidence Category -->
+            <div class="inv-field-group" style="min-width: 155px;">
+              <label class="inv-field-label">AI Confidence</label>
+              <div style="display: flex; gap: 4px; align-items: center;">
+                <button type="button"
+                  class="inv-tier-pill {% if not current_filters.confidence_tier or current_filters.confidence_tier == 'ALL' %}active{% endif %}"
+                  data-tier="ALL" onclick="setConfidenceCategory('ALL', this)">All</button>
+                <button type="button"
+                  class="inv-tier-pill {% if current_filters.confidence_tier == 'high' %}active{% endif %}"
+                  data-tier="high" onclick="setConfidenceCategory('high', this)">High</button>
+                <button type="button"
+                  class="inv-tier-pill {% if current_filters.confidence_tier == 'medium' %}active{% endif %}"
+                  data-tier="medium" onclick="setConfidenceCategory('medium', this)">Med</button>
+                <button type="button"
+                  class="inv-tier-pill {% if current_filters.confidence_tier == 'low' %}active{% endif %}"
+                  data-tier="low" onclick="setConfidenceCategory('low', this)">Low</button>
+              </div>
+              <input type="hidden" id="invConfidenceTier" value="{{ current_filters.confidence_tier|default:'' }}">
+            </div>
+
+            <!-- Anomaly Select -->
+            <div class="inv-field-group" style="min-width: 135px;">
+              <label for="invAnomalyFilter" class="inv-field-label">Anomaly</label>
+              <select id="invAnomalyFilter" class="inv-select" onchange="applyInvoiceFilters()">
+                <option value="ALL">All Invoices</option>
+                <option value="with" {% if current_filters.anomaly == 'true' or current_filters.anomaly == 'with' %}selected{% endif %}>AI Anomalies Only</option>
+                <option value="without" {% if current_filters.anomaly == 'false' or current_filters.anomaly == 'without' %}selected{% endif %}>Without Anomalies</option>
+              </select>
+            </div>
+
+            <!-- Validation Status -->
+            <div class="inv-field-group" style="min-width: 125px;">
+              <label for="invValidationFilter" class="inv-field-label">Validation</label>
+              <select id="invValidationFilter" class="inv-select" onchange="applyInvoiceFilters()">
+                <option value="ALL">All</option>
+                <option value="passed" {% if current_filters.validation_status == 'passed' %}selected{% endif %}>Passed</option>
+                <option value="warning" {% if current_filters.validation_status == 'warning' %}selected{% endif %}>Warning</option>
+                <option value="failed" {% if current_filters.validation_status == 'failed' %}selected{% endif %}>Failed</option>
+              </select>
+            </div>
+
+            <!-- Payment / Due Status -->
+            <div class="inv-field-group" style="min-width: 125px;">
+              <label for="invPaymentFilter" class="inv-field-label">Payment / Due</label>
+              <select id="invPaymentFilter" class="inv-select" onchange="applyInvoiceFilters()">
+                <option value="ALL">All</option>
+                <option value="paid" {% if current_filters.payment_status == 'paid' %}selected{% endif %}>Paid</option>
+                <option value="unpaid" {% if current_filters.payment_status == 'unpaid' %}selected{% endif %}>Unpaid</option>
+                <option value="overdue" {% if current_filters.payment_status == 'overdue' %}selected{% endif %}>Overdue</option>
+              </select>
+            </div>
+
+            <!-- Sort Order -->
+            <div class="inv-field-group" style="min-width: 165px; margin-left: auto;">
+              <label for="invSortSelect" class="inv-field-label">Sort Order</label>
+              <select id="invSortSelect" class="inv-select" onchange="applyInvoiceFilters()">
+                <option value="-invoice_date" {% if current_filters.sort == '-invoice_date' %}selected{% endif %}>Date: Newest First</option>
+                <option value="invoice_date" {% if current_filters.sort == 'invoice_date' %}selected{% endif %}>Date: Oldest First</option>
+                <option value="due_date" {% if current_filters.sort == 'due_date' %}selected{% endif %}>Due Date: Earliest</option>
+                <option value="-due_date" {% if current_filters.sort == '-due_date' %}selected{% endif %}>Due Date: Latest</option>
+                <option value="-total_amount" {% if current_filters.sort == '-total_amount' %}selected{% endif %}>Amount: High to Low</option>
+                <option value="total_amount" {% if current_filters.sort == 'total_amount' %}selected{% endif %}>Amount: Low to High</option>
+                <option value="-ai_confidence_score" {% if current_filters.sort == '-ai_confidence_score' %}selected{% endif %}>AI Match: High to Low</option>
+                <option value="ai_confidence_score" {% if current_filters.sort == 'ai_confidence_score' %}selected{% endif %}>AI Match: Low to High</option>
+                <option value="vendor" {% if current_filters.sort == 'vendor' or current_filters.sort == 'vendor_name' %}selected{% endif %}>Vendor Name</option>
+                <option value="status" {% if current_filters.sort == 'status' %}selected{% endif %}>Status</option>
+                <option value="invoice_number" {% if current_filters.sort == 'invoice_number' %}selected{% endif %}>Invoice #</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 3: Saved Filters & Filter Actions -->
+          <div class="inv-adv-row inv-adv-row-bordered inv-adv-actions-row">
+            <!-- Saved Filters Dropdown & Controls -->
+            <div class="inv-saved-filters-box">
+              <span
+                style="font-size: 0.775rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Saved
+                Filters:</span>
+              <select id="invSavedFiltersSelect" class="inv-select" style="min-width: 180px;"
+                onchange="handleSavedFilterChange(this.value)">
+                <option value="">Load Saved Filter...</option>
+                {% for sf in saved_filters %}
+                <option value="{{ sf.id }}" data-params='{{ sf.filter_params|safe }}'>{{ sf.name }}{% if sf.is_default %} (Default){% endif %}</option>
+                {% endfor %}
+              </select>
+              <button type="button" class="btn-inv-save" onclick="openSaveFilterDialog()"
+                title="Save current filter configuration">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                  <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                  <polyline points="7 3 7 8 15 8"></polyline>
+                </svg>
+                <span>Save Filter</span>
+              </button>
+              <button type="button" id="btnDeleteSavedFilter" class="btn-inv-save"
+                style="display: none; color: #dc2626;" onclick="deleteSelectedSavedFilter()"
+                title="Delete selected saved filter">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Delete</span>
+              </button>
+            </div>
+
+            <!-- Apply & Clear Actions -->
+            <div class="inv-filter-btn-group">
+              <button type="button" class="btn-inv-apply" onclick="applyInvoiceFilters(true)"
+                title="Apply current filters">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>Apply Filters</span>
+              </button>
+              <button type="button" class="btn-inv-reset" onclick="resetInvoiceFilters()"
+                title="Reset all search & filter controls">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                <span>Clear Filters</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Filters Summary Banner -->
+        <div id="invActiveFiltersSummary" class="inv-active-filters-summary" style="display: none;">
+          <span class="inv-active-label">Active Filters:</span>
+          <div id="invActiveFilterChips" style="display: inline-flex; flex-wrap: wrap; gap: 6px;"></div>
+          <button type="button" class="btn-inv-reset" style="padding: 3px 9px; font-size: 0.725rem; margin-left: auto;"
+            onclick="resetInvoiceFilters()">Clear All</button>
+        </div>
+
+        <!-- Invoices Table Card -->
+        <div class="content-card">
+          <div class="table-responsive">
+            <table class="data-table" id="invoicesTable">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Vendor</th>
+                  <th>Issued / Due</th>
+                  <th>Status</th>
+                  <th>AI Audit</th>
+                  <th style="text-align: right;">Total Amount</th>
+                  <th style="text-align: center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="invoicesTableBody">
+                {% for inv in all_invoices %}
+                <tr class="inv-row" id="invRow{{ inv.id }}" data-id="{{ inv.id }}"
+                  data-number="{{ inv.invoice_number|lower }}" data-vendor-id="{{ inv.vendor.id|default:'' }}"
+                  data-vendor-name="{{ inv.vendor.name|lower|default:'' }}"
+                  data-vendor-code="{{ inv.vendor.vendor_code|lower|default:'' }}"
+                  data-vendor-tax-id="{{ inv.vendor.tax_id|lower|default:'' }}" data-status="{{ inv.status }}"
+                  data-date="{{ inv.invoice_date|date:'Y-m-d' }}" data-due="{{ inv.due_date|date:'Y-m-d'|default:'' }}"
+                  data-amount="{{ inv.total_amount }}" data-currency="{{ inv.currency }}"
+                  data-confidence="{{ inv.ai_confidence_score|default:'0' }}"
+                  data-anomaly="{% if inv.ai_anomaly_detected %}true{% else %}false{% endif %}"
+                  data-validation="{% if inv.ai_anomaly_detected or inv.ai_confidence_score and inv.ai_confidence_score < 70 and inv.ai_confidence_score >= 50 %}warning{% elif inv.status == 'REJECTED' or inv.ai_confidence_score and inv.ai_confidence_score < 50 %}failed{% else %}passed{% endif %}"
+                  data-payment="{% if inv.status == 'PAID' %}paid{% else %}unpaid{% endif %}"
+                  data-overdue="{% if inv.due_date and inv.due_date < today_date and inv.status != 'PAID' and inv.status != 'REJECTED' %}true{% else %}false{% endif %}"
+                  data-search="{{ inv.invoice_number }} {{ inv.vendor.name|default:'' }} {{ inv.vendor.vendor_code|default:'' }} {{ inv.vendor.tax_id|default:'' }} {{ inv.notes|default:'' }} {% for itm in inv.items.all %}{{ itm.description }} {{ itm.item_code }} {% endfor %}">
+
+                  <!-- Invoice # -->
+                  <td>
+                    <div class="inv-number-cell">
+                      <a href="/invoices/{{ inv.id }}" class="inv-number-text" style="text-decoration: none;"
+                        title="View Invoice {{ inv.invoice_number }}">{{ inv.invoice_number }}</a>
+                      {% if inv.notes %}
+                      <span class="inv-note-preview" title="{{ inv.notes }}">{{ inv.notes }}</span>
+                      {% endif %}
+                    </div>
+                  </td>
+
+                  <!-- Vendor -->
+                  <td>
+                    <div class="inv-vendor-cell">
+                      <span class="inv-vendor-name">{{ inv.vendor.name|default:"—" }}</span>
+                      <span class="inv-company-sub">{{ inv.company.name|default:"" }}</span>
+                    </div>
+                  </td>
+
+                  <!-- Issued & Due Date -->
+                  <td>
+                    <div class="inv-date-cell">
+                      <span class="inv-date-primary">{{ inv.invoice_date|date:"M d, Y" }}</span>
+                      {% if inv.due_date %}
+                      <span class="inv-date-due">Due: {{ inv.due_date|date:"M d, Y" }}</span>
+                      {% endif %}
+                    </div>
+                  </td>
+
+                  <!-- Status -->
+                  <td>
+                    <span class="badge-inv-status status-{{ inv.status|lower }}">
+                      <span class="status-dot"></span>
+                      {{ inv.get_status_display }}
+                    </span>
+                  </td>
+
+                  <!-- AI Audit & Confidence -->
+                  <td>
+                    <div class="inv-ai-cell">
+                      <div
+                        class="inv-ai-score {% if inv.ai_confidence_score and inv.ai_confidence_score >= 90 %}score-high{% elif inv.ai_confidence_score and inv.ai_confidence_score >= 70 %}score-mid{% else %}score-low{% endif %}">
+                        <span>{{ inv.ai_confidence_score|default:"—" }}%</span>
+                      </div>
+                      {% if inv.ai_anomaly_detected %}
+                      <span class="badge-anomaly-flag"
+                        title="Anomaly detected during line-item or header validation audit">
+                        ⚠️ Anomaly
+                      </span>
+                      {% endif %}
+                    </div>
+                  </td>
+
+                  <!-- Total Amount -->
+                  <td style="text-align: right;">
+                    <div class="inv-amount-cell">
+                      <div class="inv-amount-total">{{ inv.currency }} {{ inv.total_amount }}</div>
+                      {% if inv.currency and inv.currency != default_currency %}
+                      <div class="inv-amount-converted" style="font-size: 0.725rem; color: var(--text-muted); font-weight: 500;" title="Converted into workspace base currency ({{ default_currency }})">
+                        &approx; {{ inv.total_amount|convert_to_currency:inv.currency }}
+                      </div>
+                      {% endif %}
+                      {% if inv.tax_amount %}
+                      <div class="inv-amount-tax">Tax: {{ inv.currency }} {{ inv.tax_amount }}</div>
+                      {% endif %}
+                    </div>
+                  </td>
+
+                  <!-- Actions -->
+                  <td style="text-align: center;">
+                    <div class="action-buttons-group" style="justify-content: center;">
+                      <a href="/invoices/{{ inv.id }}" class="btn-action btn-action-view" title="View Invoice">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        <span>View</span>
+                      </a>
+                      <a href="/invoices/{{ inv.id }}/review/" class="btn-action btn-action-review" onclick="event.preventDefault(); openInvoiceListReviewModal({{ inv.id }});" title="Review Invoice">
+                        <span>Review</span>
+                      </a>
+                      <a href="{% url 'document_upload_page' %}?invoice_id={{ inv.id }}"
+                        class="btn-action btn-action-download" title="Attach Document to Invoice">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2">
+                          <line x1="12" y1="5" x2="12" y2="19"></line>
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>Doc</span>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+
+            <!-- Empty State -->
+            <div id="invEmptyState" class="empty-state" style="display: none;">
+              <div class="empty-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </div>
+              <h3 style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; margin-bottom: 6px;">No
+                invoices found.</h3>
+              <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 16px;">
+                Try changing or clearing your filters.
+              </p>
+              <button type="button" class="btn-inv-reset" onclick="resetInvoiceFilters()"
+                style="display: inline-flex; margin: 0 auto;">Clear Filters</button>
+            </div>
+          </div>
+
+          <!-- Pagination Bar -->
+          <div class="pagination-footer" id="invPaginationFooter">
+            <div class="pagination-info" id="invPaginationInfo">
+              Showing 1 to 10 of {{ stats.invoice_count }} invoices
+            </div>
+            <div class="pagination-controls">
+              <button type="button" class="btn-page-nav" id="btnInvPrevPage" onclick="changeInvoicePage(-1)">
+                &larr; Previous
+              </button>
+              <div class="pagination-pages" id="invPaginationPages"></div>
+              <button type="button" class="btn-page-nav" id="btnInvNextPage" onclick="changeInvoicePage(1)">
+                Next &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+    </main>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addInvoiceModal" role="dialog" aria-modal="true" aria-labelledby="addInvoiceModalTitle">
+  <div class="add-invoice-dialog">
+    <!-- Header -->
+    <div class="modal-header">
+      <div class="modal-title-box">
+        <div
+          style="width: 36px; height: 36px; border-radius: var(--radius-sm); background: linear-gradient(135deg, #4f46e5, #6366f1); display: flex; align-items: center; justify-content: center; color: white;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </div>
+        <div>
+          <h3 class="modal-title-text" id="addInvoiceModalTitle">Add Invoice</h3>
+          <p style="font-size: 0.775rem; color: var(--text-muted); margin: 0;">Upload PDF or image to extract and
+            validate invoice with AI</p>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-close" id="btnAddInvoiceModalClose" onclick="closeAddInvoiceModal()"
+        aria-label="Close modal">&times;</button>
+    </div>
+
+    <!-- Modal Body -->
+    <div style="padding: 24px; overflow-y: auto; max-height: calc(85vh - 75px);">
+      <!-- State 1: File Selection & Upload Form -->
+      <div id="addInvUploadState">
+        <!-- Error Alert Banner -->
+        <div id="addInvAlert"
+          style="display: none; padding: 12px 16px; border-radius: var(--radius-md); font-size: 0.85rem; margin-bottom: 16px; align-items: center; gap: 10px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span id="addInvAlertText">Invalid file</span>
+        </div>
+
+        <!-- Drag & Drop Zone -->
+        <div class="add-inv-dropzone" id="addInvDropzone"
+          onclick="document.getElementById('addInvoiceFileInput').click()">
+          <input type="file" id="addInvoiceFileInput" accept="{{ allowed_file_extensions|default:'.pdf,.png,.jpg,.jpeg,image/png,image/jpeg,application/pdf' }}"
+            style="display: none;" onchange="handleAddInvoiceFileSelect(event)">
+          <div
+            style="width: 54px; height: 54px; border-radius: 50%; background: #eef2ff; color: var(--accent-primary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <div
+            style="font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">
+            Drag &amp; Drop PDF or Image
+          </div>
+          <div style="font-size: 0.825rem; color: var(--text-muted); margin-bottom: 12px;">
+            or click to browse from your device
+          </div>
+          <button type="button" class="btn-inv-reset"
+            style="pointer-events: none; padding: 6px 14px; font-size: 0.8rem; background: white; border: 1px solid #cbd5e1;">
+            Choose File
+          </button>
+          <div
+            style="margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;">
+            <span
+              style="font-size: 0.725rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: #fee2e2; color: #b91c1c;">PDF</span>
+            <span
+              style="font-size: 0.725rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: #e0e7ff; color: #3730a3;">PNG</span>
+            <span
+              style="font-size: 0.725rem; font-weight: 600; padding: 2px 8px; border-radius: 9999px; background: #e0e7ff; color: #3730a3;">JPG
+              / JPEG</span>
+            <span style="font-size: 0.725rem; color: var(--text-muted);">Max {{ max_upload_size_mb|default:25 }} MB</span>
+          </div>
+        </div>
+
+        <!-- Selected File Preview Card -->
+        <div class="add-inv-file-card" id="addInvFilePreview" style="display: none;">
+          <div style="display: flex; align-items: center; gap: 12px; overflow: hidden;">
+            <div id="addInvThumbWrap" style="display: none;">
+              <img id="addInvImagePreview" src="" alt="Invoice Preview" class="add-inv-preview-thumb">
+            </div>
+            <div id="addInvDocIconWrap"
+              style="width: 44px; height: 44px; border-radius: var(--radius-sm); background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem;">
+              PDF
+            </div>
+            <div style="overflow: hidden;">
+              <div id="addInvFileName"
+                style="font-weight: 600; font-size: 0.9rem; color: var(--text-primary); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+                filename.pdf</div>
+              <div
+                style="font-size: 0.775rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+                <span id="addInvFileSize">0 KB</span>
+                <span>&bull;</span>
+                <span id="addInvFileTypeBadge" style="font-weight: 600; color: var(--accent-primary);">PDF</span>
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button type="button" class="btn-inv-reset" onclick="document.getElementById('addInvoiceFileInput').click()"
+              style="padding: 6px 10px; font-size: 0.775rem;">
+              Replace
+            </button>
+            <button type="button" class="btn-remove-file" onclick="removeAddInvoiceSelectedFile()" title="Remove file"
+              style="width: 30px; height: 30px; border-radius: 50%; background: #fee2e2; border: 1px solid #fecaca; color: #b91c1c; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+              &times;
+            </button>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div
+          style="display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; border-top: 1px solid var(--border-subtle); padding-top: 18px;">
+          <button type="button" class="btn-inv-reset" onclick="closeAddInvoiceModal()">Cancel</button>
+          <button type="button" id="btnUploadAndProcess" class="btn-primary-action" onclick="submitAddInvoice()"
+            disabled style="opacity: 0.6; cursor: not-allowed;">
+            <span>Upload &amp; Process</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- State 2: Processing Live Progress Pipeline -->
+      <div id="addInvProcessingState" style="display: none; padding: 12px 0;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <div
+            style="width: 56px; height: 56px; border-radius: 50%; background: #eef2ff; color: var(--accent-primary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              class="spinning-icon" style="animation: spinRefresh 1s linear infinite;">
+              <line x1="12" y1="2" x2="12" y2="6"></line>
+              <line x1="12" y1="18" x2="12" y2="22"></line>
+              <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+              <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+              <line x1="2" y1="12" x2="6" y2="12"></line>
+              <line x1="18" y1="12" x2="22" y2="12"></line>
+              <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
+              <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
+            </svg>
+          </div>
+          <h4
+            style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">
+            Invoice Processing
+          </h4>
+          <p id="addInvProcessingSubtext" style="font-size: 0.825rem; color: var(--text-secondary); margin: 0;">
+            Executing OCR ingestion, Gemini AI extraction &amp; audit reconciliation...
+          </p>
+        </div>
+
+        <!-- 5-Step Visual Stages Indicator -->
+        <div style="display: flex; flex-direction: column; gap: 10px; max-width: 480px; margin: 0 auto 20px;">
+          <div class="processing-stage-item" id="stageUpload">
+            <span class="processing-stage-icon" id="stageUploadIcon">⏳</span>
+            <span id="stageUploadLabel">Invoice uploaded</span>
+          </div>
+          <div class="processing-stage-item" id="stageQueue">
+            <span class="processing-stage-icon" id="stageQueueIcon">○</span>
+            <span id="stageQueueLabel">Added to processing queue</span>
+          </div>
+          <div class="processing-stage-item" id="stageAI">
+            <span class="processing-stage-icon" id="stageAIIcon">○</span>
+            <span id="stageAILabel">Processing invoice with AI...</span>
+          </div>
+          <div class="processing-stage-item" id="stageValidation">
+            <span class="processing-stage-icon" id="stageValidationIcon">○</span>
+            <span id="stageValidationLabel">Validation &amp; anomaly detection</span>
+          </div>
+          <div class="processing-stage-item" id="stageSave">
+            <span class="processing-stage-icon" id="stageSaveIcon">○</span>
+            <span id="stageSaveLabel">Saving invoice</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- State 3: Success or Validation Warning Result -->
+      <div id="addInvSuccessState" style="display: none; padding: 8px 0;">
+        <div id="addInvSuccessBanner"
+          style="display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: var(--radius-md); background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; margin-bottom: 20px;">
+          <div
+            style="width: 32px; height: 32px; border-radius: 50%; background: #10b981; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+            ✓</div>
+          <div>
+            <div style="font-weight: 700; font-size: 0.95rem;">Invoice processed successfully</div>
+            <div style="font-size: 0.8rem; color: #047857;">Autonomous OCR, AI parsing &amp; database persistence
+              complete.</div>
+          </div>
+        </div>
+
+        <!-- Warning Callout if Validation Warning -->
+        <div id="addInvWarningBanner"
+          style="display: none; padding: 14px 18px; border-radius: var(--radius-md); background: #fffbeb; border: 1px solid #fde68a; color: #92400e; margin-bottom: 20px;">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <span style="font-size: 1.1rem;">⚠️</span>
+            <span style="font-weight: 700; font-size: 0.95rem;">Validation Warning</span>
+          </div>
+          <div id="addInvWarningList" style="font-size: 0.8rem; color: #b45309; line-height: 1.4;"></div>
+        </div>
+
+        <!-- Result Details Card -->
+        <div
+          style="background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 22px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 0.875rem;">
+            <div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+                Invoice Number</div>
+              <div id="resInvNumber"
+                style="font-weight: 700; color: var(--text-primary); font-size: 1.05rem; font-family: var(--font-display);">
+                -</div>
+            </div>
+            <div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+                Vendor</div>
+              <div id="resInvVendor" style="font-weight: 600; color: var(--text-primary);">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+                Total Amount</div>
+              <div id="resInvTotal" style="font-weight: 700; color: var(--text-primary); font-size: 1.05rem;">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+                Currency</div>
+              <div id="resInvCurrency" style="font-weight: 600; color: var(--text-primary);">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">AI
+                Confidence</div>
+              <div id="resInvConfidence" style="font-weight: 600;">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+                Validation Status</div>
+              <div id="resInvValidation" style="font-weight: 600;">-</div>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">
+                Anomaly Status</div>
+              <div id="resInvAnomalies" style="font-weight: 600;">-</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Result Actions -->
+        <div
+          style="display: flex; align-items: center; justify-content: flex-end; gap: 12px; border-top: 1px solid var(--border-subtle); padding-top: 18px;">
+          <button type="button" class="btn-inv-reset" onclick="closeAddInvoiceModal(true)">Close</button>
+          <a id="btnViewCreatedInvoice" href="#" class="btn-primary-action" style="text-decoration: none;">
+            <span>View Invoice &rarr;</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- State 4: Error State -->
+      <div id="addInvErrorState" style="display: none; padding: 16px 0; text-align: center;">
+        <div
+          style="width: 56px; height: 56px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; margin-bottom: 12px;">
+          ✕
+        </div>
+        <h4
+          style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">
+          Invoice Processing Failed
+        </h4>
+        <p id="addInvErrorMessageText"
+          style="font-size: 0.85rem; color: var(--text-secondary); max-width: 440px; margin: 0 auto 20px; line-height: 1.4;">
+          An error occurred while uploading or parsing the invoice.
+        </p>
+
+        <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
+          <button type="button" class="btn-inv-reset" onclick="closeAddInvoiceModal()">Cancel</button>
+          <button type="button" id="btnRetryProcessingDoc" class="btn-action btn-action-retry"
+            style="display: none; padding: 7px 16px; font-size: 0.85rem;" onclick="retryCurrentDocumentProcessing()">
+            <span>Retry Processing</span>
+          </button>
+          <button type="button" class="btn-primary-action" onclick="resetAddInvoiceForm()">
+            <span>Try Again</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </main>
+</div>
+</div>
+
+<!-- 1. Save Filter Modal Dialog -->
+<div class="modal-overlay" id="saveFilterModal" role="dialog" aria-modal="true" aria-labelledby="saveFilterModalTitle">
+  <div class="save-filter-dialog"
+    style="background: white; border-radius: var(--radius-lg); box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(226, 232, 240, 0.8); width: 100%; max-width: 490px; overflow: hidden; animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
+    <!-- Header -->
+    <div class="modal-header" style="padding: 18px 24px;">
+      <div class="modal-title-box">
+        <div
+          style="width: 38px; height: 38px; border-radius: var(--radius-sm); background: linear-gradient(135deg, #4f46e5, #6366f1); display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 3px 10px rgba(79, 70, 229, 0.3);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h3 class="modal-title-text" id="saveFilterModalTitle" style="margin: 0; font-size: 1.1rem;">Save Filter
+            Preset</h3>
+          <p style="font-size: 0.775rem; color: var(--text-muted); margin: 2px 0 0 0;">Save your active filter
+            configuration for quick access</p>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-close" onclick="closeSaveFilterDialog()"
+        aria-label="Close modal">&times;</button>
+    </div>
+
+    <!-- Body -->
+    <div style="padding: 22px 24px;">
+      <!-- Error Alert Banner -->
+      <div id="saveFilterError"
+        style="display: none; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 0.825rem; margin-bottom: 16px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; align-items: center; gap: 8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="saveFilterErrorText">Filter name is required.</span>
+      </div>
+
+      <!-- Filter Name Input Field -->
+      <div style="margin-bottom: 18px;">
+        <label for="saveFilterNameInput"
+          style="display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 6px;">
+          Filter Preset Name <span style="color: #ef4444;">*</span>
+        </label>
+        <input type="text" id="saveFilterNameInput" class="search-input" style="padding-left: 14px;"
+          placeholder="e.g., High-Value Pending Approvals" maxlength="80" autocomplete="off">
+      </div>
+
+      <!-- Active Criteria Preview -->
+      <div
+        style="margin-bottom: 18px; padding: 12px 14px; border-radius: var(--radius-md); background: #f8fafc; border: 1px solid var(--border-subtle);">
+        <div
+          style="font-size: 0.725rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.04em; margin-bottom: 8px;">
+          Active Criteria Included:
+        </div>
+        <div id="saveFilterCriteriaPreview" style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.775rem;">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Set as Default View Checkbox -->
+      <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; user-select: none;">
+        <input type="checkbox" id="saveFilterIsDefault"
+          style="width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent-primary); cursor: pointer;">
+        <div>
+          <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">Set as my default view</span>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Automatically apply this preset when opening the
+            Invoices page</div>
+        </div>
+      </label>
+    </div>
+
+    <!-- Footer Actions -->
+    <div
+      style="padding: 14px 24px; background: #f8fafc; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
+      <button type="button" class="btn-inv-reset" onclick="closeSaveFilterDialog()">Cancel</button>
+      <button type="button" id="btnConfirmSaveFilter" class="btn-inv-apply" onclick="submitSaveFilter()"
+        style="padding: 9px 20px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+          <polyline points="17 21 17 13 7 13 7 21"></polyline>
+          <polyline points="7 3 7 8 15 8"></polyline>
+        </svg>
+        <span>Save Preset</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Delete Filter Confirmation Modal -->
+<div class="modal-overlay" id="deleteFilterModal" role="dialog" aria-modal="true"
+  aria-labelledby="deleteFilterModalTitle">
+  <div
+    style="background: white; border-radius: var(--radius-lg); box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(226, 232, 240, 0.8); width: 100%; max-width: 420px; overflow: hidden; animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
+    <div class="modal-header" style="padding: 16px 20px;">
+      <div class="modal-title-box">
+        <div
+          style="width: 36px; height: 36px; border-radius: var(--radius-sm); background: #fee2e2; display: flex; align-items: center; justify-content: center; color: #dc2626;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 class="modal-title-text" id="deleteFilterModalTitle" style="margin: 0; font-size: 1.05rem;">Delete Saved
+            Filter</h3>
+          <p style="font-size: 0.775rem; color: var(--text-muted); margin: 0;">Are you sure you want to remove this
+            preset?</p>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-close" onclick="closeDeleteFilterDialog()"
+        aria-label="Close modal">&times;</button>
+    </div>
+    <div style="padding: 18px 20px;">
+      <p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0;">
+        This will permanently remove the saved filter preset <strong id="deleteFilterNameText"></strong>.
+      </p>
+    </div>
+    <div
+      style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
+      <button type="button" class="btn-inv-reset" onclick="closeDeleteFilterDialog()">Cancel</button>
+      <button type="button" id="btnConfirmDeleteFilter" class="btn-inv-reset"
+        style="background: #dc2626; color: white; border-color: #b91c1c;" onclick="confirmDeleteSelectedSavedFilter()">
+        <span>Delete Preset</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Notifications Container -->
+<div class="toast-container" id="toastContainer"></div>
+{% endblock %}
+
+{% block extra_js %}
+
+
+<script>
+  // ==========================================
+  // INVOICE FILTERING, SORTING & PAGINATION (STEP 31)
+  // ==========================================
+  const activeInvStatuses = new Set();
+  {% if current_filters.status and current_filters.status != 'ALL' %}
+  '{{ current_filters.status }}'.split(',').forEach(s => { if (s.trim()) activeInvStatuses.add(s.trim().toUpperCase()); });
+  {% endif %}
+  let currentInvPage = 1;
+  const invPerPage = 10;
+  let isAdvFiltersOpen = false;
+
+  function handleStatusSelectChange(status) {
+    activeInvStatuses.clear();
+    if (status && status !== 'ALL') {
+      activeInvStatuses.add(status.toUpperCase());
+    }
+    currentInvPage = 1;
+    applyInvoiceFilters();
+  }
+
+  function filterInvoicesByStatus(status, element) {
+    const statusSelect = document.getElementById('invStatusFilter');
+    if (status === 'ALL') {
+      activeInvStatuses.clear();
+      if (statusSelect) statusSelect.value = 'ALL';
+    } else {
+      activeInvStatuses.clear();
+      activeInvStatuses.add(status.toUpperCase());
+      if (statusSelect) statusSelect.value = status.toUpperCase();
+    }
+    currentInvPage = 1;
+    applyInvoiceFilters();
+  }
+
+  function toggleAdvancedFilters() {
+    isAdvFiltersOpen = !isAdvFiltersOpen;
+    const panel = document.getElementById('invAdvancedFilterPanel');
+    const icon = document.getElementById('advFilterToggleIcon');
+    const btn = document.getElementById('btnToggleAdvFilters');
+    if (panel) {
+      panel.style.display = isAdvFiltersOpen ? 'flex' : 'none';
+      if (isAdvFiltersOpen) {
+        panel.style.flexDirection = 'column';
+      }
+    }
+    if (icon) {
+      icon.textContent = isAdvFiltersOpen ? '−' : '+';
+    }
+    if (btn) {
+      if (isAdvFiltersOpen) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    }
+  }
+
+  function updateAdvancedFilterCount() {
+    let count = 0;
+    const dateFrom = document.getElementById('invDateFrom');
+    const dateTo = document.getElementById('invDateTo');
+    const datePreset = document.getElementById('invDatePreset');
+    if ((dateFrom && dateFrom.value) || (dateTo && dateTo.value)) {
+      if (!datePreset || !datePreset.value) {
+        count++;
+      }
+    }
+    const dueDateFrom = document.getElementById('invDueDateFrom');
+    const dueDateTo = document.getElementById('invDueDateTo');
+    if ((dueDateFrom && dueDateFrom.value) || (dueDateTo && dueDateTo.value)) count++;
+
+    const minAmt = document.getElementById('invMinAmount');
+    const maxAmt = document.getElementById('invMaxAmount');
+    if ((minAmt && minAmt.value) || (maxAmt && maxAmt.value)) count++;
+
+    const curr = document.getElementById('invCurrencyFilter');
+    if (curr && curr.value && curr.value !== 'ALL') count++;
+
+    const conf = document.getElementById('invConfidenceTier');
+    if (conf && conf.value && conf.value !== 'ALL') count++;
+
+    const anom = document.getElementById('invAnomalyFilter');
+    if (anom && anom.value && anom.value !== 'ALL') count++;
+
+    const val = document.getElementById('invValidationFilter');
+    if (val && val.value && val.value !== 'ALL') count++;
+
+    const pay = document.getElementById('invPaymentFilter');
+    if (pay && pay.value && pay.value !== 'ALL') count++;
+
+    const sort = document.getElementById('invSortSelect');
+    if (sort && sort.value && sort.value !== '-invoice_date') count++;
+
+    const badge = document.getElementById('advFilterCountBadge');
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = count;
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+    return count;
+  }
+
+  function applyDatePreset(preset) {
+    const fromInput = document.getElementById('invDateFrom');
+    const toInput = document.getElementById('invDateTo');
+    if (!fromInput || !toInput) return;
+
+    if (!preset) {
+      // Custom range: do not overwrite
+      return;
+    }
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    if (preset === 'today') {
+      fromInput.value = fmt(now);
+      toInput.value = fmt(now);
+    } else if (preset === 'this_week') {
+      const day = now.getDay() || 7; // Monday is 1
+      const mon = new Date(now);
+      mon.setDate(now.getDate() - (day - 1));
+      const sun = new Date(mon);
+      sun.setDate(mon.getDate() + 6);
+      fromInput.value = fmt(mon);
+      toInput.value = fmt(sun);
+    } else if (preset === 'this_month') {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      fromInput.value = fmt(first);
+      toInput.value = fmt(last);
+    } else if (preset === 'last_month') {
+      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const last = new Date(now.getFullYear(), now.getMonth(), 0);
+      fromInput.value = fmt(first);
+      toInput.value = fmt(last);
+    } else if (preset === 'this_year') {
+      const first = new Date(now.getFullYear(), 0, 1);
+      const last = new Date(now.getFullYear(), 11, 31);
+      fromInput.value = fmt(first);
+      toInput.value = fmt(last);
+    }
+
+    currentInvPage = 1;
+    applyInvoiceFilters();
+  }
+
+  function setConfidenceCategory(tier, element) {
+    document.querySelectorAll('.inv-tier-pill').forEach(p => p.classList.remove('active'));
+    if (element) element.classList.add('active');
+    const hiddenInput = document.getElementById('invConfidenceTier');
+    if (hiddenInput) {
+      hiddenInput.value = (tier === 'ALL' ? '' : tier);
+    }
+    currentInvPage = 1;
+    applyInvoiceFilters();
+  }
+
+  function applyInvoiceFilters(userTriggered = false) {
+    const searchInput = document.getElementById('invSearchInput');
+    const vendorSelect = document.getElementById('invVendorFilter');
+    const dateFromInput = document.getElementById('invDateFrom');
+    const dateToInput = document.getElementById('invDateTo');
+    const datePresetSelect = document.getElementById('invDatePreset');
+    const dueDateFromInput = document.getElementById('invDueDateFrom');
+    const dueDateToInput = document.getElementById('invDueDateTo');
+    const minAmountInput = document.getElementById('invMinAmount');
+    const maxAmountInput = document.getElementById('invMaxAmount');
+    const currencySelect = document.getElementById('invCurrencyFilter');
+    const confTierInput = document.getElementById('invConfidenceTier');
+    const anomalySelect = document.getElementById('invAnomalyFilter');
+    const validationSelect = document.getElementById('invValidationFilter');
+    const paymentSelect = document.getElementById('invPaymentFilter');
+    const sortSelect = document.getElementById('invSortSelect');
+
+    const searchTerm = (searchInput ? searchInput.value : '').toLowerCase().trim();
+    const vendorVal = vendorSelect ? vendorSelect.value : 'ALL';
+    const dateFrom = dateFromInput ? dateFromInput.value : '';
+    const dateTo = dateToInput ? dateToInput.value : '';
+    const dueDateFrom = dueDateFromInput ? dueDateFromInput.value : '';
+    const dueDateTo = dueDateToInput ? dueDateToInput.value : '';
+    const minAmount = minAmountInput && minAmountInput.value ? parseFloat(minAmountInput.value) : null;
+    const maxAmount = maxAmountInput && maxAmountInput.value ? parseFloat(maxAmountInput.value) : null;
+    const currencyVal = currencySelect ? currencySelect.value : 'ALL';
+    const confTier = confTierInput ? confTierInput.value.toLowerCase().trim() : '';
+    const anomalyVal = anomalySelect ? anomalySelect.value : 'ALL';
+    const validationVal = validationSelect ? validationSelect.value : 'ALL';
+    const paymentVal = paymentSelect ? paymentSelect.value : 'ALL';
+    const sortBy = sortSelect ? sortSelect.value : '-invoice_date';
+
+    const allRows = Array.from(document.querySelectorAll('.inv-row'));
+    const matchedRows = [];
+
+    allRows.forEach(row => {
+      const rowSearch = (row.getAttribute('data-search') || '').toLowerCase();
+      const rowStatus = (row.getAttribute('data-status') || '').toUpperCase();
+      const rowVendorId = row.getAttribute('data-vendor-id') || '';
+      const rowDate = row.getAttribute('data-date') || '';
+      const rowDue = row.getAttribute('data-due') || '';
+      const rowAmount = parseFloat(row.getAttribute('data-amount') || '0');
+      const rowCurrency = (row.getAttribute('data-currency') || 'USD').toUpperCase();
+      const rowConfidence = parseFloat(row.getAttribute('data-confidence') || '0');
+      const rowAnomaly = row.getAttribute('data-anomaly') === 'true';
+      const rowValidation = row.getAttribute('data-validation') || 'passed';
+      const rowPayment = row.getAttribute('data-payment') || 'unpaid';
+      const rowOverdue = row.getAttribute('data-overdue') === 'true';
+
+      // 1. Search Query
+      const matchesSearch = !searchTerm || rowSearch.includes(searchTerm);
+
+      // 2. Status Multi-select
+      let matchesStatus = true;
+      if (activeInvStatuses.size > 0) {
+        matchesStatus = activeInvStatuses.has(rowStatus);
+      }
+
+      // 3. Vendor
+      const matchesVendor = (vendorVal === 'ALL' || rowVendorId === vendorVal);
+
+      // 4. Invoice Date Range
+      let matchesDate = true;
+      if (dateFrom && rowDate && rowDate < dateFrom) matchesDate = false;
+      if (dateTo && rowDate && rowDate > dateTo) matchesDate = false;
+
+      // 5. Due Date Range
+      let matchesDueDate = true;
+      if (dueDateFrom && rowDue && rowDue < dueDateFrom) matchesDueDate = false;
+      if (dueDateTo && rowDue && rowDue > dueDateTo) matchesDueDate = false;
+
+      // 6. Amount Range
+      let matchesAmount = true;
+      if (minAmount !== null && !isNaN(minAmount) && rowAmount < minAmount) matchesAmount = false;
+      if (maxAmount !== null && !isNaN(maxAmount) && rowAmount > maxAmount) matchesAmount = false;
+
+      // 7. Currency
+      const matchesCurrency = (currencyVal === 'ALL' || rowCurrency === currencyVal);
+
+      // 8. AI Confidence Tier
+      let matchesConfidence = true;
+      if (confTier === 'high') {
+        matchesConfidence = rowConfidence >= 90;
+      } else if (confTier === 'medium') {
+        matchesConfidence = rowConfidence >= 70 && rowConfidence < 90;
+      } else if (confTier === 'low') {
+        matchesConfidence = rowConfidence < 70;
+      }
+
+      // 9. Anomaly
+      let matchesAnomaly = true;
+      if (anomalyVal === 'with' && !rowAnomaly) matchesAnomaly = false;
+      if (anomalyVal === 'without' && rowAnomaly) matchesAnomaly = false;
+
+      // 10. Validation Status
+      let matchesValidation = true;
+      if (validationVal !== 'ALL') {
+        matchesValidation = (rowValidation === validationVal);
+      }
+
+      // 11. Payment / Due Status
+      let matchesPayment = true;
+      if (paymentVal === 'paid') {
+        matchesPayment = (rowStatus === 'PAID');
+      } else if (paymentVal === 'unpaid') {
+        matchesPayment = (rowStatus !== 'PAID');
+      } else if (paymentVal === 'overdue') {
+        matchesPayment = (rowOverdue === true);
+      }
+
+      if (matchesSearch && matchesStatus && matchesVendor && matchesDate && matchesDueDate &&
+        matchesAmount && matchesCurrency && matchesConfidence && matchesAnomaly &&
+        matchesValidation && matchesPayment) {
+        matchedRows.push(row);
+      }
+    });
+
+    // Sorting Whitelist
+    matchedRows.sort((a, b) => {
+      const amtA = parseFloat(a.getAttribute('data-amount') || '0');
+      const amtB = parseFloat(b.getAttribute('data-amount') || '0');
+      const dateA = a.getAttribute('data-date') || '';
+      const dateB = b.getAttribute('data-date') || '';
+      const dueA = a.getAttribute('data-due') || '';
+      const dueB = b.getAttribute('data-due') || '';
+      const confA = parseFloat(a.getAttribute('data-confidence') || '0');
+      const confB = parseFloat(b.getAttribute('data-confidence') || '0');
+      const vendorA = (a.getAttribute('data-vendor-name') || '').toLowerCase();
+      const vendorB = (b.getAttribute('data-vendor-name') || '').toLowerCase();
+      const numA = (a.getAttribute('data-number') || '').toLowerCase();
+      const numB = (b.getAttribute('data-number') || '').toLowerCase();
+      const stA = (a.getAttribute('data-status') || '').toLowerCase();
+      const stB = (b.getAttribute('data-status') || '').toLowerCase();
+
+      switch (sortBy) {
+        case '-total_amount': return amtB - amtA;
+        case 'total_amount': return amtA - amtB;
+        case 'invoice_date': return dateA.localeCompare(dateB);
+        case '-due_date': return dueB.localeCompare(dueA);
+        case 'due_date': return dueA.localeCompare(dueB);
+        case '-ai_confidence_score': return confB - confA;
+        case 'ai_confidence_score': return confA - confB;
+        case 'vendor':
+        case 'vendor_name': return vendorA.localeCompare(vendorB);
+        case 'status': return stA.localeCompare(stB);
+        case 'invoice_number': return numA.localeCompare(numB);
+        default: return dateB.localeCompare(dateA); // -invoice_date
+      }
+    });
+
+    const tbody = document.getElementById('invoicesTableBody');
+    if (tbody) {
+      matchedRows.forEach(row => tbody.appendChild(row));
+    }
+
+    // Pagination calculations
+    const totalMatched = matchedRows.length;
+    const totalPages = Math.ceil(totalMatched / invPerPage) || 1;
+    if (currentInvPage > totalPages) currentInvPage = totalPages;
+    if (currentInvPage < 1) currentInvPage = 1;
+
+    const startIndex = (currentInvPage - 1) * invPerPage;
+    const endIndex = startIndex + invPerPage;
+
+    allRows.forEach(row => { row.style.display = 'none'; });
+    matchedRows.slice(startIndex, endIndex).forEach(row => { row.style.display = ''; });
+
+    const emptyState = document.getElementById('invEmptyState');
+    const tableEl = document.getElementById('invoicesTable');
+    const paginationFooter = document.getElementById('invPaginationFooter');
+
+    if (totalMatched === 0) {
+      if (emptyState) emptyState.style.display = 'block';
+      if (tableEl) tableEl.style.display = 'none';
+      if (paginationFooter) paginationFooter.style.display = 'none';
+    } else {
+      if (emptyState) emptyState.style.display = 'none';
+      if (tableEl) tableEl.style.display = '';
+      if (paginationFooter) paginationFooter.style.display = 'flex';
+    }
+
+    renderInvoicePagination(totalMatched, startIndex, endIndex, totalPages);
+    renderActiveFiltersSummary();
+    updateAdvancedFilterCount();
+    syncInvoiceFiltersToUrl();
+  }
+
+  function renderActiveFiltersSummary() {
+    const summaryBox = document.getElementById('invActiveFiltersSummary');
+    const chipsContainer = document.getElementById('invActiveFilterChips');
+    if (!summaryBox || !chipsContainer) return;
+
+    chipsContainer.innerHTML = '';
+    let count = 0;
+
+    const addChip = (label, value, onRemove) => {
+      count++;
+      const chip = document.createElement('div');
+      chip.className = 'filter-chip';
+      chip.innerHTML = `<span><strong>${label}:</strong> ${value}</span>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'filter-chip-remove';
+      btn.title = `Remove ${label} filter`;
+      btn.textContent = '×';
+      btn.onclick = onRemove;
+      chip.appendChild(btn);
+      chipsContainer.appendChild(chip);
+    };
+
+    const searchInput = document.getElementById('invSearchInput');
+    if (searchInput && searchInput.value.trim()) {
+      addChip('Search', `"${searchInput.value.trim()}"`, () => { searchInput.value = ''; applyInvoiceFilters(); });
+    }
+
+    if (activeInvStatuses.size > 0) {
+      addChip('Status', Array.from(activeInvStatuses).join(', '), () => { filterInvoicesByStatus('ALL'); });
+    }
+
+    const vendorSelect = document.getElementById('invVendorFilter');
+    if (vendorSelect && vendorSelect.value !== 'ALL') {
+      const vText = vendorSelect.options[vendorSelect.selectedIndex].text;
+      addChip('Vendor', vText, () => { vendorSelect.value = 'ALL'; applyInvoiceFilters(); });
+    }
+
+    const dateFrom = document.getElementById('invDateFrom');
+    const dateTo = document.getElementById('invDateTo');
+    if ((dateFrom && dateFrom.value) || (dateTo && dateTo.value)) {
+      const dVal = `${dateFrom ? dateFrom.value : 'Any'} to ${dateTo ? dateTo.value : 'Any'}`;
+      addChip('Date', dVal, () => {
+        if (dateFrom) dateFrom.value = '';
+        if (dateTo) dateTo.value = '';
+        const preset = document.getElementById('invDatePreset');
+        if (preset) preset.value = '';
+        applyInvoiceFilters();
+      });
+    }
+
+    const dueFrom = document.getElementById('invDueDateFrom');
+    const dueTo = document.getElementById('invDueDateTo');
+    if ((dueFrom && dueFrom.value) || (dueTo && dueTo.value)) {
+      const dueVal = `${dueFrom ? dueFrom.value : 'Any'} to ${dueTo ? dueTo.value : 'Any'}`;
+      addChip('Due Date', dueVal, () => {
+        if (dueFrom) dueFrom.value = '';
+        if (dueTo) dueTo.value = '';
+        applyInvoiceFilters();
+      });
+    }
+
+    const minAmt = document.getElementById('invMinAmount');
+    const maxAmt = document.getElementById('invMaxAmount');
+    if ((minAmt && minAmt.value) || (maxAmt && maxAmt.value)) {
+      const amtVal = `${minAmt && minAmt.value ? minAmt.value : '0'} - ${maxAmt && maxAmt.value ? maxAmt.value : 'Max'}`;
+      addChip('Amount', amtVal, () => {
+        if (minAmt) minAmt.value = '';
+        if (maxAmt) maxAmt.value = '';
+        applyInvoiceFilters();
+      });
+    }
+
+    const currSelect = document.getElementById('invCurrencyFilter');
+    if (currSelect && currSelect.value !== 'ALL') {
+      addChip('Currency', currSelect.value, () => { currSelect.value = 'ALL'; applyInvoiceFilters(); });
+    }
+
+    const confInput = document.getElementById('invConfidenceTier');
+    if (confInput && confInput.value) {
+      addChip('Confidence', confInput.value.toUpperCase(), () => { setConfidenceCategory('ALL', document.querySelector('.inv-tier-pill[data-tier="ALL"]')); });
+    }
+
+    const anomSelect = document.getElementById('invAnomalyFilter');
+    if (anomSelect && anomSelect.value !== 'ALL') {
+      const aText = anomSelect.value === 'with' ? 'With Anomalies' : 'Without Anomalies';
+      addChip('Anomaly', aText, () => { anomSelect.value = 'ALL'; applyInvoiceFilters(); });
+    }
+
+    const valSelect = document.getElementById('invValidationFilter');
+    if (valSelect && valSelect.value !== 'ALL') {
+      addChip('Validation', valSelect.value.toUpperCase(), () => { valSelect.value = 'ALL'; applyInvoiceFilters(); });
+    }
+
+    const paySelect = document.getElementById('invPaymentFilter');
+    if (paySelect && paySelect.value !== 'ALL') {
+      addChip('Payment', paySelect.value.toUpperCase(), () => { paySelect.value = 'ALL'; applyInvoiceFilters(); });
+    }
+
+    if (count > 0) {
+      summaryBox.style.display = 'flex';
+    } else {
+      summaryBox.style.display = 'none';
+    }
+  }
+
+  function syncInvoiceFiltersToUrl() {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('tab');
+
+    const searchInput = document.getElementById('invSearchInput');
+    const vendorSelect = document.getElementById('invVendorFilter');
+    const dateFrom = document.getElementById('invDateFrom');
+    const dateTo = document.getElementById('invDateTo');
+    const dueDateFrom = document.getElementById('invDueDateFrom');
+    const dueDateTo = document.getElementById('invDueDateTo');
+    const minAmt = document.getElementById('invMinAmount');
+    const maxAmt = document.getElementById('invMaxAmount');
+    const currSelect = document.getElementById('invCurrencyFilter');
+    const confTier = document.getElementById('invConfidenceTier');
+    const anomSelect = document.getElementById('invAnomalyFilter');
+    const valSelect = document.getElementById('invValidationFilter');
+    const paySelect = document.getElementById('invPaymentFilter');
+    const sortSelect = document.getElementById('invSortSelect');
+
+    const setOrDel = (key, val) => {
+      if (val && val !== 'ALL') params.set(key, val);
+      else params.delete(key);
+    };
+
+    setOrDel('search', searchInput ? searchInput.value.trim() : '');
+    setOrDel('vendor', vendorSelect ? vendorSelect.value : '');
+    setOrDel('date_from', dateFrom ? dateFrom.value : '');
+    setOrDel('date_to', dateTo ? dateTo.value : '');
+    setOrDel('due_date_from', dueDateFrom ? dueDateFrom.value : '');
+    setOrDel('due_date_to', dueDateTo ? dueDateTo.value : '');
+    setOrDel('min_amount', minAmt ? minAmt.value : '');
+    setOrDel('max_amount', maxAmt ? maxAmt.value : '');
+    setOrDel('currency', currSelect ? currSelect.value : '');
+    setOrDel('confidence_tier', confTier ? confTier.value : '');
+    setOrDel('anomaly', anomSelect ? anomSelect.value : '');
+    setOrDel('validation_status', valSelect ? valSelect.value : '');
+    setOrDel('payment_status', paySelect ? paySelect.value : '');
+    setOrDel('sort', sortSelect && sortSelect.value !== '-invoice_date' ? sortSelect.value : '');
+
+    if (activeInvStatuses.size > 0) {
+      params.set('status', Array.from(activeInvStatuses).join(','));
+    } else {
+      params.delete('status');
+    }
+
+    const queryStr = params.toString();
+    const newUrl = queryStr ? `${window.location.pathname}?${queryStr}` : window.location.pathname;
+    window.history.replaceState(null, '', newUrl);
+  }
+
+  function resetInvoiceFilters() {
+    const searchInput = document.getElementById('invSearchInput');
+    const statusSelect = document.getElementById('invStatusFilter');
+    const vendorSelect = document.getElementById('invVendorFilter');
+    const datePreset = document.getElementById('invDatePreset');
+    const dateFrom = document.getElementById('invDateFrom');
+    const dateTo = document.getElementById('invDateTo');
+    const dueDateFrom = document.getElementById('invDueDateFrom');
+    const dueDateTo = document.getElementById('invDueDateTo');
+    const minAmount = document.getElementById('invMinAmount');
+    const maxAmount = document.getElementById('invMaxAmount');
+    const currencySelect = document.getElementById('invCurrencyFilter');
+    const confTier = document.getElementById('invConfidenceTier');
+    const anomalySelect = document.getElementById('invAnomalyFilter');
+    const valSelect = document.getElementById('invValidationFilter');
+    const paySelect = document.getElementById('invPaymentFilter');
+    const sortSelect = document.getElementById('invSortSelect');
+    const savedSelect = document.getElementById('invSavedFiltersSelect');
+    const btnDelSaved = document.getElementById('btnDeleteSavedFilter');
+
+    if (searchInput) searchInput.value = '';
+    if (statusSelect) statusSelect.value = 'ALL';
+    if (vendorSelect) vendorSelect.value = 'ALL';
+    if (datePreset) datePreset.value = '';
+    if (dateFrom) dateFrom.value = '';
+    if (dateTo) dateTo.value = '';
+    if (dueDateFrom) dueDateFrom.value = '';
+    if (dueDateTo) dueDateTo.value = '';
+    if (minAmount) minAmount.value = '';
+    if (maxAmount) maxAmount.value = '';
+    if (currencySelect) currencySelect.value = 'ALL';
+    if (confTier) confTier.value = '';
+    if (anomalySelect) anomalySelect.value = 'ALL';
+    if (valSelect) valSelect.value = 'ALL';
+    if (paySelect) paySelect.value = 'ALL';
+    if (sortSelect) sortSelect.value = '-invoice_date';
+    if (savedSelect) savedSelect.value = '';
+    if (btnDelSaved) btnDelSaved.style.display = 'none';
+
+    activeInvStatuses.clear();
+    document.querySelectorAll('.inv-status-pill').forEach(pill => {
+      if (pill.getAttribute('data-status') === 'ALL') pill.classList.add('active');
+      else pill.classList.remove('active');
+    });
+
+    document.querySelectorAll('.inv-tier-pill').forEach(p => {
+      if (p.getAttribute('data-tier') === 'ALL') p.classList.add('active');
+      else p.classList.remove('active');
+    });
+
+    currentInvPage = 1;
+    applyInvoiceFilters();
+    updateAdvancedFilterCount();
+  }
+
+  // ==========================================
+  // SAVED FILTERS HANDLING (STEP 31)
+  // ==========================================
+  function handleSavedFilterChange(filterId) {
+    const btnDel = document.getElementById('btnDeleteSavedFilter');
+    if (!filterId) {
+      if (btnDel) btnDel.style.display = 'none';
+      return;
+    }
+    if (btnDel) btnDel.style.display = 'inline-flex';
+
+    const select = document.getElementById('invSavedFiltersSelect');
+    const option = select ? select.options[select.selectedIndex] : null;
+    if (!option) return;
+
+    let params = {};
+    try {
+      const raw = option.getAttribute('data-params');
+      params = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (e) {
+      console.error('Error parsing saved filter parameters:', e);
+      return;
+    }
+
+    if (params.search !== undefined) document.getElementById('invSearchInput').value = params.search;
+    if (params.vendor !== undefined) document.getElementById('invVendorFilter').value = params.vendor;
+    if (params.date_from !== undefined) document.getElementById('invDateFrom').value = params.date_from;
+    if (params.date_to !== undefined) document.getElementById('invDateTo').value = params.date_to;
+    if (params.due_date_from !== undefined) document.getElementById('invDueDateFrom').value = params.due_date_from;
+    if (params.due_date_to !== undefined) document.getElementById('invDueDateTo').value = params.due_date_to;
+    if (params.min_amount !== undefined) document.getElementById('invMinAmount').value = params.min_amount;
+    if (params.max_amount !== undefined) document.getElementById('invMaxAmount').value = params.max_amount;
+    if (params.currency !== undefined) document.getElementById('invCurrencyFilter').value = params.currency;
+    if (params.anomaly !== undefined) document.getElementById('invAnomalyFilter').value = params.anomaly;
+    if (params.validation_status !== undefined) document.getElementById('invValidationFilter').value = params.validation_status;
+    if (params.payment_status !== undefined) document.getElementById('invPaymentFilter').value = params.payment_status;
+    if (params.sort !== undefined) document.getElementById('invSortSelect').value = params.sort;
+
+    if (params.confidence_tier !== undefined) {
+      setConfidenceCategory(params.confidence_tier, document.querySelector(`.inv-tier-pill[data-tier="${params.confidence_tier}"]`));
+    }
+
+    activeInvStatuses.clear();
+    const stSelect = document.getElementById('invStatusFilter');
+    if (params.status) {
+      params.status.split(',').forEach(s => { if (s.trim()) activeInvStatuses.add(s.trim().toUpperCase()); });
+      if (stSelect) {
+        stSelect.value = activeInvStatuses.size === 1 ? Array.from(activeInvStatuses)[0] : 'ALL';
+      }
+    } else {
+      if (stSelect) stSelect.value = 'ALL';
+    }
+
+    currentInvPage = 1;
+    applyInvoiceFilters();
+    updateAdvancedFilterCount();
+    showToastNotification('Loaded saved filter configuration.', 'success');
+  }
+
+  // ==========================================
+  // SAVED FILTERS HANDLING (MODAL & API)
+  // ==========================================
+  function getCsrfToken() {
+    const el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (el && el.value) return el.value;
+    if (typeof getCookie === 'function') {
+      const c = getCookie('csrftoken');
+      if (c) return c;
+    }
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+
+  function showToastNotification(message, isSuccess = true) {
+    if (typeof showToast === 'function') {
+      showToast(message, isSuccess === true || isSuccess === 'success');
+    } else {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.style.borderLeft = (isSuccess === true || isSuccess === 'success') ? '4px solid #10b981' : '4px solid #ef4444';
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => { toast.remove(); }, 3500);
+    }
+  }
+
+  function populateSaveFilterPreview() {
+    const container = document.getElementById('saveFilterCriteriaPreview');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const addTag = (label, val) => {
+      const chip = document.createElement('span');
+      chip.className = 'filter-chip';
+      chip.style.fontSize = '0.75rem';
+      chip.style.padding = '3px 8px';
+      chip.style.margin = '2px';
+      chip.innerHTML = `<strong>${escapeHtml(label)}:</strong>&nbsp;${escapeHtml(val)}`;
+      container.appendChild(chip);
+    };
+
+    let count = 0;
+    const search = (document.getElementById('invSearchInput') || {}).value;
+    if (search && search.trim()) { addTag('Search', search.trim()); count++; }
+
+    if (activeInvStatuses.size > 0) {
+      addTag('Status', Array.from(activeInvStatuses).join(', '));
+      count++;
+    }
+
+    const vendorSelect = document.getElementById('invVendorFilter');
+    if (vendorSelect && vendorSelect.value !== 'ALL') {
+      addTag('Vendor', vendorSelect.options[vendorSelect.selectedIndex].text);
+      count++;
+    }
+
+    const datePreset = (document.getElementById('invDatePreset') || {}).value;
+    if (datePreset) {
+      addTag('Date Preset', datePreset.replace('_', ' ').toUpperCase());
+      count++;
+    }
+
+    const dateFrom = (document.getElementById('invDateFrom') || {}).value;
+    const dateTo = (document.getElementById('invDateTo') || {}).value;
+    if (dateFrom || dateTo) {
+      addTag('Date', `${dateFrom || 'Any'} to ${dateTo || 'Any'}`);
+      count++;
+    }
+
+    const dueFrom = (document.getElementById('invDueDateFrom') || {}).value;
+    const dueTo = (document.getElementById('invDueDateTo') || {}).value;
+    if (dueFrom || dueTo) {
+      addTag('Due Date', `${dueFrom || 'Any'} to ${dueTo || 'Any'}`);
+      count++;
+    }
+
+    const minAmt = (document.getElementById('invMinAmount') || {}).value;
+    const maxAmt = (document.getElementById('invMaxAmount') || {}).value;
+    if (minAmt || maxAmt) {
+      addTag('Amount', `${minAmt || '0'} - ${maxAmt || 'Max'}`);
+      count++;
+    }
+
+    const curr = (document.getElementById('invCurrencyFilter') || {}).value;
+    if (curr && curr !== 'ALL') { addTag('Currency', curr); count++; }
+
+    const conf = (document.getElementById('invConfidenceTier') || {}).value;
+    if (conf && conf !== 'ALL') { addTag('Confidence', conf.toUpperCase()); count++; }
+
+    const anom = (document.getElementById('invAnomalyFilter') || {}).value;
+    if (anom && anom !== 'ALL') { addTag('Anomaly', anom === 'with' ? 'With Anomalies' : 'Without Anomalies'); count++; }
+
+    const val = (document.getElementById('invValidationFilter') || {}).value;
+    if (val && val !== 'ALL') { addTag('Validation', val.toUpperCase()); count++; }
+
+    const pay = (document.getElementById('invPaymentFilter') || {}).value;
+    if (pay && pay !== 'ALL') { addTag('Payment', pay.toUpperCase()); count++; }
+
+    const sort = (document.getElementById('invSortSelect') || {}).value;
+    if (sort && sort !== '-invoice_date') {
+      const sortSelect = document.getElementById('invSortSelect');
+      const sortText = sortSelect ? sortSelect.options[sortSelect.selectedIndex].text : sort;
+      addTag('Sort', sortText);
+      count++;
+    }
+
+    if (count === 0) {
+      const chip = document.createElement('span');
+      chip.style.color = 'var(--text-muted)';
+      chip.style.fontSize = '0.785rem';
+      chip.style.fontStyle = 'italic';
+      chip.textContent = 'All Invoices (Default View - No filters applied)';
+      container.appendChild(chip);
+    }
+  }
+
+  function openSaveFilterDialog() {
+    const modal = document.getElementById('saveFilterModal');
+    const nameInput = document.getElementById('saveFilterNameInput');
+    const errBox = document.getElementById('saveFilterError');
+    const isDefaultCheck = document.getElementById('saveFilterIsDefault');
+
+    if (nameInput) nameInput.value = '';
+    if (errBox) errBox.style.display = 'none';
+    if (isDefaultCheck) isDefaultCheck.checked = false;
+
+    populateSaveFilterPreview();
+
+    if (modal) {
+      modal.classList.add('active');
+      setTimeout(() => { if (nameInput) nameInput.focus(); }, 100);
+    }
+  }
+
+  function closeSaveFilterDialog() {
+    const modal = document.getElementById('saveFilterModal');
+    if (modal) modal.classList.remove('active');
+  }
+
+  async function submitSaveFilter() {
+    const nameInput = document.getElementById('saveFilterNameInput');
+    const errBox = document.getElementById('saveFilterError');
+    const errText = document.getElementById('saveFilterErrorText');
+    const btn = document.getElementById('btnConfirmSaveFilter');
+    const isDefaultCheck = document.getElementById('saveFilterIsDefault');
+
+    if (!nameInput) return;
+    const filterName = nameInput.value.trim();
+    if (!filterName) {
+      if (errBox && errText) {
+        errText.textContent = 'Please enter a name for this filter preset.';
+        errBox.style.display = 'flex';
+      }
+      nameInput.focus();
+      return;
+    }
+
+    if (errBox) errBox.style.display = 'none';
+
+    const filterParams = {
+      search: (document.getElementById('invSearchInput') || {}).value || '',
+      status: Array.from(activeInvStatuses).join(','),
+      vendor: (document.getElementById('invVendorFilter') || {}).value || 'ALL',
+      date_preset: (document.getElementById('invDatePreset') || {}).value || '',
+      date_from: (document.getElementById('invDateFrom') || {}).value || '',
+      date_to: (document.getElementById('invDateTo') || {}).value || '',
+      due_date_from: (document.getElementById('invDueDateFrom') || {}).value || '',
+      due_date_to: (document.getElementById('invDueDateTo') || {}).value || '',
+      min_amount: (document.getElementById('invMinAmount') || {}).value || '',
+      max_amount: (document.getElementById('invMaxAmount') || {}).value || '',
+      currency: (document.getElementById('invCurrencyFilter') || {}).value || 'ALL',
+      confidence_tier: (document.getElementById('invConfidenceTier') || {}).value || '',
+      anomaly: (document.getElementById('invAnomalyFilter') || {}).value || 'ALL',
+      validation_status: (document.getElementById('invValidationFilter') || {}).value || 'ALL',
+      payment_status: (document.getElementById('invPaymentFilter') || {}).value || 'ALL',
+      sort: (document.getElementById('invSortSelect') || {}).value || '-invoice_date',
+    };
+
+    const isDefault = isDefaultCheck ? isDefaultCheck.checked : false;
+
+    const origBtnContent = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>Saving...</span>';
+    }
+
+    try {
+      const csrfToken = getCsrfToken();
+      const resp = await fetch('/api/invoices/saved-filters/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({
+          name: filterName,
+          filter_params: filterParams,
+          is_default: isDefault,
+        }),
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        const msg = err.name ? err.name.join(' ') : (err.detail || err.error || 'Failed to save filter preset.');
+        if (errBox && errText) {
+          errText.textContent = msg;
+          errBox.style.display = 'flex';
+        }
+        return;
+      }
+
+      const data = await resp.json();
+      const select = document.getElementById('invSavedFiltersSelect');
+      if (select) {
+        const opt = document.createElement('option');
+        opt.value = data.id;
+        opt.setAttribute('data-params', JSON.stringify(data.filter_params));
+        opt.textContent = data.name + (data.is_default ? ' (Default)' : '');
+        select.appendChild(opt);
+        select.value = data.id;
+        const btnDel = document.getElementById('btnDeleteSavedFilter');
+        if (btnDel) btnDel.style.display = 'inline-flex';
+      }
+
+      closeSaveFilterDialog();
+      showToastNotification(`Filter preset "${data.name}" saved successfully!`, 'success');
+    } catch (e) {
+      console.error('Error saving filter:', e);
+      if (errBox && errText) {
+        errText.textContent = 'Network or server error saving filter preset.';
+        errBox.style.display = 'flex';
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origBtnContent;
+      }
+    }
+  }
+
+  function deleteSelectedSavedFilter() {
+    const select = document.getElementById('invSavedFiltersSelect');
+    if (!select || !select.value) return;
+
+    const selectedOption = select.options[select.selectedIndex];
+    const filterName = selectedOption ? selectedOption.text : 'selected filter';
+
+    const nameEl = document.getElementById('deleteFilterNameText');
+    if (nameEl) nameEl.textContent = `"${filterName}"`;
+
+    const modal = document.getElementById('deleteFilterModal');
+    if (modal) modal.classList.add('active');
+  }
+
+  function closeDeleteFilterDialog() {
+    const modal = document.getElementById('deleteFilterModal');
+    if (modal) modal.classList.remove('active');
+  }
+
+  async function confirmDeleteSelectedSavedFilter() {
+    const select = document.getElementById('invSavedFiltersSelect');
+    if (!select || !select.value) return;
+
+    const filterId = select.value;
+    const btn = document.getElementById('btnConfirmDeleteFilter');
+    const origBtnText = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>Deleting...</span>';
+    }
+
+    try {
+      const csrfToken = getCsrfToken();
+      const resp = await fetch(`/api/invoices/saved-filters/${filterId}/`, {
+        method: 'DELETE',
+        headers: {
+          'X-CSRFToken': csrfToken,
+        },
+      });
+
+      if (!resp.ok) {
+        alert('Failed to delete saved filter.');
+        return;
+      }
+
+      const opt = select.querySelector(`option[value="${filterId}"]`);
+      if (opt) opt.remove();
+      select.value = '';
+      const btnDel = document.getElementById('btnDeleteSavedFilter');
+      if (btnDel) btnDel.style.display = 'none';
+
+      closeDeleteFilterDialog();
+      showToastNotification('Saved filter deleted.', 'success');
+    } catch (e) {
+      console.error('Error deleting saved filter:', e);
+      alert('Error deleting filter configuration.');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origBtnText;
+      }
+    }
+  }
+
+  function renderInvoicePagination(totalMatched, startIndex, endIndex, totalPages) {
+    const infoEl = document.getElementById('invPaginationInfo');
+    const prevBtn = document.getElementById('btnInvPrevPage');
+    const nextBtn = document.getElementById('btnInvNextPage');
+    const pagesContainer = document.getElementById('invPaginationPages');
+
+    if (infoEl) {
+      const displayEnd = Math.min(endIndex, totalMatched);
+      const displayStart = totalMatched === 0 ? 0 : startIndex + 1;
+      infoEl.textContent = `Showing ${displayStart} to ${displayEnd} of ${totalMatched} invoices`;
+    }
+
+    if (prevBtn) prevBtn.disabled = (currentInvPage <= 1);
+    if (nextBtn) nextBtn.disabled = (currentInvPage >= totalPages);
+
+    if (pagesContainer) {
+      pagesContainer.innerHTML = '';
+      for (let p = 1; p <= totalPages; p++) {
+        if (totalPages > 7 && Math.abs(p - currentInvPage) > 2 && p !== 1 && p !== totalPages) {
+          if (p === 2 || p === totalPages - 1) {
+            const span = document.createElement('span');
+            span.textContent = '...';
+            span.style.padding = '0 4px';
+            span.style.color = 'var(--text-muted)';
+            pagesContainer.appendChild(span);
+          }
+          continue;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-page-number ${p === currentInvPage ? 'active' : ''}`;
+        btn.textContent = p;
+        btn.onclick = () => {
+          currentInvPage = p;
+          applyInvoiceFilters();
+        };
+        pagesContainer.appendChild(btn);
+      }
+    }
+  }
+
+  function changeInvoicePage(delta) {
+    currentInvPage += delta;
+    applyInvoiceFilters();
+  }
+
+  // Real-time invoice search listener
+  const invSearchInput = document.getElementById('invSearchInput');
+  if (invSearchInput) {
+    invSearchInput.addEventListener('input', function () {
+      currentInvPage = 1;
+      applyInvoiceFilters();
+    });
+  }
+
+
+
+  // ==========================================
+  // ADD INVOICE & PROCESSING MODAL CONTROLLER
+  // ==========================================
+  let selectedInvoiceFile = null;
+  let isAddInvoiceProcessing = false;
+  let createdInvoiceId = null;
+  let currentActiveProcessingDocId = null;
+
+  function openAddInvoiceModal() {
+    const modal = document.getElementById('addInvoiceModal');
+    if (!modal) return;
+    resetAddInvoiceForm();
+    modal.classList.add('active');
+  }
+
+  function closeAddInvoiceModal(shouldRefresh = false) {
+    if (isAddInvoiceProcessing) return; // Prevent closing mid-pipeline
+    const modal = document.getElementById('addInvoiceModal');
+    if (modal) modal.classList.remove('active');
+    if (shouldRefresh || createdInvoiceId) {
+      window.location.href = '/invoices/';
+    }
+  }
+
+  function resetAddInvoiceForm() {
+    selectedInvoiceFile = null;
+    isAddInvoiceProcessing = false;
+    createdInvoiceId = null;
+    currentActiveProcessingDocId = null;
+
+    const upState = document.getElementById('addInvUploadState');
+    const procState = document.getElementById('addInvProcessingState');
+    const succState = document.getElementById('addInvSuccessState');
+    const errState = document.getElementById('addInvErrorState');
+    const alertBox = document.getElementById('addInvAlert');
+    const filePrev = document.getElementById('addInvFilePreview');
+    const dropzone = document.getElementById('addInvDropzone');
+
+    if (upState) upState.style.display = 'block';
+    if (procState) procState.style.display = 'none';
+    if (succState) succState.style.display = 'none';
+    if (errState) errState.style.display = 'none';
+    if (alertBox) alertBox.style.display = 'none';
+    if (filePrev) filePrev.style.display = 'none';
+    if (dropzone) dropzone.style.display = 'block';
+
+    const fileInput = document.getElementById('addInvoiceFileInput');
+    if (fileInput) fileInput.value = '';
+
+    const btnUpload = document.getElementById('btnUploadAndProcess');
+    if (btnUpload) {
+      btnUpload.disabled = true;
+      btnUpload.style.opacity = '0.6';
+      btnUpload.style.cursor = 'not-allowed';
+      btnUpload.innerHTML = '<span>Upload &amp; Process</span>';
+    }
+
+    resetProcessingPipelineStages();
+  }
+
+  function resetProcessingPipelineStages() {
+    const stages = ['stageUpload', 'stageQueue', 'stageExtract', 'stageAI', 'stageValidation', 'stageSave'];
+    stages.forEach(s => {
+      const el = document.getElementById(s);
+      if (el) el.className = 'processing-stage-item';
+    });
+    const icons = {
+      stageUploadIcon: '⏳',
+      stageQueueIcon: '○',
+      stageExtractIcon: '○',
+      stageAIIcon: '○',
+      stageValidationIcon: '○',
+      stageSaveIcon: '○'
+    };
+    Object.entries(icons).forEach(([id, icon]) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = icon;
+    });
+    const uploadLabel = document.getElementById('stageUploadLabel');
+    if (uploadLabel) uploadLabel.textContent = 'Invoice uploaded successfully.';
+    const queueLabel = document.getElementById('stageQueueLabel');
+    if (queueLabel) queueLabel.textContent = 'Processing queued...';
+    const aiLabel = document.getElementById('stageAILabel');
+    if (aiLabel) aiLabel.textContent = 'Processing invoice with AI...';
+    const subtextEl = document.getElementById('addInvProcessingSubtext');
+    if (subtextEl) subtextEl.textContent = 'Executing OCR ingestion, Gemini AI extraction & audit reconciliation...';
+  }
+
+  function updatePipelineStage(stageId, state) {
+    const el = document.getElementById(stageId);
+    const iconEl = document.getElementById(stageId + 'Icon');
+    if (!el || !iconEl) return;
+
+    if (state === 'active') {
+      el.className = 'processing-stage-item active';
+      iconEl.textContent = '⏳';
+    } else if (state === 'completed') {
+      el.className = 'processing-stage-item completed';
+      iconEl.textContent = '✓';
+    } else if (state === 'failed') {
+      el.className = 'processing-stage-item';
+      el.style.background = '#fef2f2';
+      el.style.borderColor = '#fecaca';
+      el.style.color = '#991b1b';
+      iconEl.textContent = '✕';
+    }
+  }
+
+  function handleAddInvoiceFileSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (file) {
+      validateAndSetInvoiceFile(file);
+    }
+  }
+
+  function validateAndSetInvoiceFile(file) {
+    const alertBox = document.getElementById('addInvAlert');
+    const alertText = document.getElementById('addInvAlertText');
+    if (alertBox) alertBox.style.display = 'none';
+
+    if (!file) return;
+
+    const allowed = (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.allowedExtensions)
+      ? window.PLATFORM_SETTINGS.allowedExtensions.toLowerCase().split(',').map(s => s.trim().replace(/^\./, ''))
+      : ['pdf', 'png', 'jpg', 'jpeg'];
+    const parts = file.name.split('.');
+    const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+
+    if (allowed.length > 0 && !allowed.includes(ext)) {
+      if (alertText) alertText.textContent = `Unsupported file format (.${ext}). Supported formats: ${allowed.join(', ').toUpperCase()}.`;
+      if (alertBox) alertBox.style.display = 'flex';
+      return;
+    }
+
+    const maxMb = (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.maxUploadSizeMb)
+      ? window.PLATFORM_SETTINGS.maxUploadSizeMb
+      : 25;
+    const maxSize = maxMb * 1024 * 1024;
+    if (file.size > maxSize) {
+      if (alertText) alertText.textContent = `File size exceeds the ${maxMb} MB limit.`;
+      if (alertBox) alertBox.style.display = 'flex';
+      return;
+    }
+
+    selectedInvoiceFile = file;
+
+    const dropzone = document.getElementById('addInvDropzone');
+    const previewCard = document.getElementById('addInvFilePreview');
+    if (dropzone) dropzone.style.display = 'none';
+    if (previewCard) previewCard.style.display = 'flex';
+
+    const nameEl = document.getElementById('addInvFileName');
+    const sizeEl = document.getElementById('addInvFileSize');
+    const badgeEl = document.getElementById('addInvFileTypeBadge');
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) sizeEl.textContent = formatBytes(file.size);
+    if (badgeEl) badgeEl.textContent = ext.toUpperCase();
+
+    const thumbWrap = document.getElementById('addInvThumbWrap');
+    const docIconWrap = document.getElementById('addInvDocIconWrap');
+    const imgPreview = document.getElementById('addInvImagePreview');
+
+    if (['png', 'jpg', 'jpeg'].includes(ext)) {
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        if (imgPreview) imgPreview.src = e.target.result;
+        if (thumbWrap) thumbWrap.style.display = 'block';
+        if (docIconWrap) docIconWrap.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    } else {
+      if (thumbWrap) thumbWrap.style.display = 'none';
+      if (docIconWrap) {
+        docIconWrap.style.display = 'flex';
+        docIconWrap.textContent = ext.toUpperCase();
+      }
+    }
+
+    const btnUpload = document.getElementById('btnUploadAndProcess');
+    if (btnUpload) {
+      btnUpload.disabled = false;
+      btnUpload.style.opacity = '1';
+      btnUpload.style.cursor = 'pointer';
+    }
+  }
+
+  function removeAddInvoiceSelectedFile() {
+    selectedInvoiceFile = null;
+    const fileInput = document.getElementById('addInvoiceFileInput');
+    if (fileInput) fileInput.value = '';
+
+    const previewCard = document.getElementById('addInvFilePreview');
+    const dropzone = document.getElementById('addInvDropzone');
+    const alertBox = document.getElementById('addInvAlert');
+    if (previewCard) previewCard.style.display = 'none';
+    if (dropzone) dropzone.style.display = 'block';
+    if (alertBox) alertBox.style.display = 'none';
+
+    const btnUpload = document.getElementById('btnUploadAndProcess');
+    if (btnUpload) {
+      btnUpload.disabled = true;
+      btnUpload.style.opacity = '0.6';
+      btnUpload.style.cursor = 'not-allowed';
+    }
+  }
+
+  function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+  }
+
+  async function submitAddInvoice() {
+    if (!selectedInvoiceFile || isAddInvoiceProcessing) return;
+
+    isAddInvoiceProcessing = true;
+    const btnUpload = document.getElementById('btnUploadAndProcess');
+    if (btnUpload) {
+      btnUpload.disabled = true;
+      btnUpload.style.opacity = '0.6';
+      btnUpload.innerHTML = '<span>Processing...</span>';
+    }
+
+    // Switch view to live progress
+    document.getElementById('addInvUploadState').style.display = 'none';
+    document.getElementById('addInvProcessingState').style.display = 'block';
+    resetProcessingPipelineStages();
+    updatePipelineStage('stageUpload', 'active');
+
+    try {
+      // Step 1: Upload document via POST /api/documents/upload/
+      const formData = new FormData();
+      formData.append('file', selectedInvoiceFile);
+      formData.append('document_type', 'ORIGINAL_INVOICE');
+
+      const csrfToken = getCookie('csrftoken');
+
+      const uploadResp = await fetch('/api/documents/upload/', {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': csrfToken,
+        },
+        body: formData,
+      });
+
+      if (!uploadResp.ok) {
+        let errMessage = 'Failed to upload document.';
+        try {
+          const errData = await uploadResp.json();
+          if (errData.file && Array.isArray(errData.file)) {
+            errMessage = errData.file.join(' ');
+          } else if (errData.error) {
+            errMessage = errData.error;
+          } else if (errData.detail) {
+            errMessage = errData.detail;
+          }
+        } catch (_) { }
+        updatePipelineStage('stageUpload', 'failed');
+        throw new Error(errMessage);
+      }
+
+      const uploadData = await uploadResp.json();
+      const docId = uploadData.document && uploadData.document.id;
+      if (!docId) {
+        throw new Error('Upload succeeded but document ID was not returned.');
+      }
+      currentActiveProcessingDocId = docId;
+
+      // Mark Step 1 complete: Invoice uploaded
+      updatePipelineStage('stageUpload', 'completed');
+      const uploadLbl = document.getElementById('stageUploadLabel');
+      if (uploadLbl) uploadLbl.textContent = 'Invoice uploaded successfully.';
+
+      // Step 2: Celery background processing
+      updatePipelineStage('stageQueue', 'active');
+      const queueLbl = document.getElementById('stageQueueLabel');
+      if (queueLbl) queueLbl.textContent = 'Processing queued...';
+
+      let processData = null;
+      // If the upload endpoint did not already queue Celery processing, dispatch via /api/documents/process/
+      if (!uploadData.queued) {
+        const processResp = await fetch('/api/documents/process/', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+          },
+          body: JSON.stringify({
+            document_id: docId,
+            async: true,
+          }),
+        });
+
+        processData = await processResp.json().catch(() => null);
+
+        if (!processResp.ok || !processData || !processData.success) {
+          let errMessage = 'Failed to queue invoice processing.';
+          if (processData && processData.error) {
+            errMessage = processData.error;
+          } else if (processData && processData.detail) {
+            errMessage = processData.detail;
+          }
+          updatePipelineStage('stageQueue', 'failed');
+          throw new Error(errMessage);
+        }
+
+        // In case synchronous processing was returned immediately (e.g. eager mode)
+        if (processData.invoice && processData.pipeline_stage === 'COMPLETED') {
+          updatePipelineStage('stageQueue', 'completed');
+          updatePipelineStage('stageAI', 'completed');
+          updatePipelineStage('stageValidation', 'completed');
+          updatePipelineStage('stageSave', 'completed');
+          showAddInvoiceSuccessResult(processData);
+          return;
+        }
+      }
+
+      // Queue step completed, transition to AI background stage
+      updatePipelineStage('stageQueue', 'completed');
+      updatePipelineStage('stageAI', 'active');
+      const subtextEl = document.getElementById('addInvProcessingSubtext');
+      if (subtextEl) {
+        subtextEl.textContent = 'Processing invoice in background with Celery worker...';
+      }
+
+      // Step 3: Poll GET /api/documents/<docId>/status/ until COMPLETED or FAILED
+      const pollIntervalMs = 2000;
+      const maxPollAttempts = 45; // ~90 seconds max
+      let attempts = 0;
+      let completedData = null;
+
+      while (attempts < maxPollAttempts) {
+        await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
+        attempts++;
+
+        try {
+          const statusResp = await fetch(`/api/documents/${docId}/status/`, {
+            headers: {
+              'X-CSRFToken': csrfToken,
+            },
+          });
+
+          if (!statusResp.ok) {
+            continue;
+          }
+
+          const statusData = await statusResp.json();
+          const docStatus = (statusData.status || '').toUpperCase();
+
+          if (docStatus === 'PROCESSING') {
+            const currentStage = (statusData.current_stage || '').toUpperCase();
+            if (currentStage === 'OCR') {
+              updatePipelineStage('stageUpload', 'completed');
+              updatePipelineStage('stageQueue', 'completed');
+              updatePipelineStage('stageAI', 'active');
+              if (subtextEl) subtextEl.textContent = 'Extracting invoice text via OCR / PDF engine...';
+            } else if (currentStage === 'AI_EXTRACTION') {
+              updatePipelineStage('stageQueue', 'completed');
+              updatePipelineStage('stageAI', 'active');
+              if (subtextEl) subtextEl.textContent = 'Extracting invoice structure with Gemini AI...';
+            } else if (currentStage === 'VALIDATION') {
+              updatePipelineStage('stageAI', 'completed');
+              updatePipelineStage('stageValidation', 'active');
+              if (subtextEl) subtextEl.textContent = 'Reconciling line items and tax calculations...';
+            } else if (currentStage === 'SAVING') {
+              updatePipelineStage('stageAI', 'completed');
+              updatePipelineStage('stageValidation', 'completed');
+              updatePipelineStage('stageSave', 'active');
+              if (subtextEl) subtextEl.textContent = 'Persisting invoice and tax lines to database...';
+            } else {
+              updatePipelineStage('stageAI', 'active');
+            }
+          } else if (docStatus === 'COMPLETED' && statusData.invoice && statusData.invoice.id) {
+            updatePipelineStage('stageAI', 'completed');
+            updatePipelineStage('stageValidation', 'completed');
+            updatePipelineStage('stageSave', 'completed');
+            completedData = statusData;
+            break;
+          } else if (docStatus === 'COMPLETED') {
+            // Document text extraction finished, waiting for AI extraction and invoice creation
+            updatePipelineStage('stageAI', 'active');
+          } else if (docStatus === 'FAILED') {
+            updatePipelineStage('stageAI', 'failed');
+            const failureError = statusData.last_error || statusData.error || 'Invoice processing failed.';
+            throw new Error(failureError);
+          }
+
+        } catch (pollErr) {
+          if (pollErr.message && !pollErr.message.includes('fetch')) {
+            throw pollErr;
+          }
+        }
+      }
+
+      if (!completedData) {
+        updatePipelineStage('stageAI', 'failed');
+        throw new Error('Processing is taking longer than expected. The Celery worker will continue processing in the background. Please check the Invoices list shortly.');
+      }
+
+      showAddInvoiceSuccessResult(completedData);
+
+    } catch (err) {
+      console.error('Invoice Add Error:', err);
+      showAddInvoiceErrorResult(err.message || 'An unexpected error occurred during processing.');
+    } finally {
+      isAddInvoiceProcessing = false;
+    }
+  }
+
+  function showAddInvoiceSuccessResult(data) {
+    const inv = data.invoice || {};
+    const val = data.validation || {};
+    createdInvoiceId = inv.id;
+
+    document.getElementById('addInvProcessingState').style.display = 'none';
+    document.getElementById('addInvSuccessState').style.display = 'block';
+
+    const numEl = document.getElementById('resInvNumber');
+    const vendorEl = document.getElementById('resInvVendor');
+    const totalEl = document.getElementById('resInvTotal');
+    const currEl = document.getElementById('resInvCurrency');
+    if (numEl) numEl.textContent = inv.invoice_number || 'Generated';
+    if (vendorEl) vendorEl.textContent = inv.vendor_name || 'Unknown Vendor';
+    if (totalEl) totalEl.textContent = formatCurrency(inv.total_amount, inv.currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD');
+    if (currEl) currEl.textContent = inv.currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD';
+
+    // AI Confidence
+    const confScore = parseFloat(inv.ai_confidence_score) || 0;
+    const confBadge = `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;font-weight:700;${confScore >= 80 ? 'background:#ecfdf5;color:#065f46;' : 'background:#fffbeb;color:#92400e;'}">${confScore.toFixed(1)}%</span>`;
+    const confEl = document.getElementById('resInvConfidence');
+    if (confEl) confEl.innerHTML = confBadge;
+
+    // Validation Status
+    const valStatus = (val.status || (val.is_valid ? 'PASSED' : 'WARNING')).toUpperCase();
+    const valColor = valStatus === 'PASSED' ? '#10b981' : '#f59e0b';
+    const valEl = document.getElementById('resInvValidation');
+    if (valEl) valEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:${valColor}20;color:${valColor};">${valStatus === 'PASSED' ? 'Passed' : 'Warning'}</span>`;
+
+    // Anomalies
+    const hasAnomalies = inv.ai_anomaly_detected || (val.anomalies && val.anomalies.length > 0);
+    const anomaliesCount = val.anomalies ? val.anomalies.length : 0;
+    const anomEl = document.getElementById('resInvAnomalies');
+    if (anomEl) {
+      anomEl.innerHTML = hasAnomalies
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#fee2e2;color:#b91c1c;">${anomaliesCount > 0 ? anomaliesCount + ' Flagged' : 'Detected'}</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:9999px;font-size:0.75rem;font-weight:700;background:#ecfdf5;color:#065f46;">None</span>`;
+    }
+
+    // Warnings banner handling
+    const isWarning = valStatus === 'WARNING' || hasAnomalies || (val.warnings && val.warnings.length > 0);
+    const warnBanner = document.getElementById('addInvWarningBanner');
+    const successBanner = document.getElementById('addInvSuccessBanner');
+
+    if (isWarning) {
+      if (warnBanner) warnBanner.style.display = 'block';
+      const warningItems = [];
+      if (val.warnings && val.warnings.length > 0) {
+        warningItems.push(...val.warnings);
+      }
+      if (val.anomalies && val.anomalies.length > 0) {
+        val.anomalies.forEach(a => warningItems.push(`Anomaly: ${a.description || a.type || a}`));
+      }
+      const warnList = document.getElementById('addInvWarningList');
+      if (warnList) {
+        warnList.innerHTML = warningItems.length > 0
+          ? warningItems.map(w => `<div>&bull; ${escapeHtml(w)}</div>`).join('')
+          : 'Validation flagged warnings or anomalies for manual review.';
+      }
+    } else {
+      if (warnBanner) warnBanner.style.display = 'none';
+      if (successBanner) successBanner.style.display = 'flex';
+    }
+
+    // View Invoice link
+    const btnView = document.getElementById('btnViewCreatedInvoice');
+    if (btnView) {
+      btnView.href = `/invoices/${inv.id}/`;
+    }
+
+    showToast('Invoice created and processed successfully!', true);
+  }
+
+  function showAddInvoiceErrorResult(errorText, canRetry = true) {
+    document.getElementById('addInvProcessingState').style.display = 'none';
+    document.getElementById('addInvErrorState').style.display = 'block';
+
+    const errEl = document.getElementById('addInvErrorMessageText');
+    if (errEl) {
+      let cleanText = String(errorText).split('Traceback (most recent call last):')[0].trim();
+      cleanText = cleanText.replace(/<[^>]*>?/gm, '');
+      errEl.textContent = cleanText || 'An error occurred during invoice processing. Please verify the document and try again.';
+    }
+
+    const btnRetry = document.getElementById('btnRetryProcessingDoc');
+    if (btnRetry) {
+      btnRetry.style.display = (canRetry && currentActiveProcessingDocId) ? 'inline-flex' : 'none';
+    }
+
+    showToast('Invoice processing failed', false);
+  }
+
+  async function retryCurrentDocumentProcessing() {
+    if (!currentActiveProcessingDocId) return;
+
+    const btnRetry = document.getElementById('btnRetryProcessingDoc');
+    if (btnRetry) {
+      btnRetry.disabled = true;
+      btnRetry.innerHTML = '<span>Queueing...</span>';
+    }
+
+    try {
+      const csrfToken = getCookie('csrftoken');
+      const resp = await fetch(`/api/documents/${currentActiveProcessingDocId}/retry/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+      });
+
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data || !data.success) {
+        throw new Error((data && data.error) || 'Failed to queue retry.');
+      }
+
+      // Transition back to processing state UI
+      document.getElementById('addInvErrorState').style.display = 'none';
+      document.getElementById('addInvProcessingState').style.display = 'block';
+      resetProcessingPipelineStages();
+      updatePipelineStage('stageUpload', 'completed');
+      updatePipelineStage('stageQueue', 'completed');
+      updatePipelineStage('stageAI', 'active');
+      isAddInvoiceProcessing = true;
+
+      // Poll until COMPLETED or FAILED
+      const pollIntervalMs = 2000;
+      const maxPollAttempts = 45;
+      let attempts = 0;
+      let completedData = null;
+
+      while (attempts < maxPollAttempts) {
+        await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
+        attempts++;
+
+        try {
+          const statusResp = await fetch(`/api/documents/${currentActiveProcessingDocId}/status/`, {
+            headers: { 'X-CSRFToken': csrfToken },
+          });
+          if (!statusResp.ok) continue;
+
+          const statusData = await statusResp.json();
+          const docStatus = (statusData.status || '').toUpperCase();
+
+          if (docStatus === 'PROCESSING') {
+            updatePipelineStage('stageAI', 'active');
+          } else if (docStatus === 'COMPLETED' && statusData.invoice && statusData.invoice.id) {
+            updatePipelineStage('stageAI', 'completed');
+            updatePipelineStage('stageValidation', 'completed');
+            updatePipelineStage('stageSave', 'completed');
+            completedData = statusData;
+            break;
+          } else if (docStatus === 'COMPLETED') {
+            updatePipelineStage('stageAI', 'active');
+          } else if (docStatus === 'FAILED') {
+            updatePipelineStage('stageAI', 'failed');
+            throw new Error(statusData.last_error || statusData.error || 'Retry processing failed.');
+          }
+
+        } catch (pollErr) {
+          if (pollErr.message && !pollErr.message.includes('fetch')) throw pollErr;
+        }
+      }
+
+      if (!completedData) {
+        throw new Error('Retry processing is taking longer than expected. Please check the Invoices list shortly.');
+      }
+
+      showAddInvoiceSuccessResult(completedData);
+
+    } catch (err) {
+      console.error('Retry Error:', err);
+      showAddInvoiceErrorResult(err.message, true);
+    } finally {
+      if (btnRetry) {
+        btnRetry.disabled = false;
+        btnRetry.innerHTML = '<span>Retry Processing</span>';
+      }
+      isAddInvoiceProcessing = false;
+    }
+  }
+
+  async function retryDocumentFromTable(docId) {
+    const btn = document.getElementById(`btnRetryDoc${docId}`);
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>Queueing...</span>';
+    }
+
+    try {
+      const csrf = getCookie('csrftoken');
+      const response = await fetch(`/api/documents/${docId}/retry/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf,
+        },
+      });
+
+      const data = await response.json().catch(() => null);
+      if (response.ok && data && data.success) {
+        showToast('Document retry queued in background!', true);
+        const row = document.getElementById(`docRow${docId}`);
+        if (row) {
+          const statusCell = row.children[3];
+          if (statusCell) {
+            statusCell.innerHTML = `
+              <span class="badge-status status-processing">
+                <span class="status-dot"></span>
+                <span>Processing OCR &amp; AI</span>
+              </span>
+            `;
+          }
+        }
+        if (btn) btn.style.display = 'none';
+      } else {
+        const err = (data && data.error) ? data.error : 'Failed to queue retry.';
+        showToast(err, false);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Retry</span>';
+        }
+      }
+    } catch (err) {
+      console.error('Retry error:', err);
+      showToast('Error queueing retry request', false);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Retry</span>';
+      }
+    }
+  }
+
+  // Setup drag & drop listeners for addInvDropzone
+  function setupAddInvoiceDropzone() {
+    const addDropzone = document.getElementById('addInvDropzone');
+    if (addDropzone) {
+      ['dragenter', 'dragover'].forEach(eventName => {
+        addDropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          addDropzone.classList.add('dragover');
+        }, false);
+      });
+      ['dragleave', 'drop'].forEach(eventName => {
+        addDropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          addDropzone.classList.remove('dragover');
+        }, false);
+      });
+      addDropzone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files && files.length > 0) {
+          validateAndSetInvoiceFile(files[0]);
+        }
+      }, false);
+    }
+  }
+
+
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setupAddInvoiceDropzone();
+
+    // Sync initial status dropdown if status was passed via filter
+    const statusSelect = document.getElementById('invStatusFilter');
+    if (statusSelect && activeInvStatuses.size === 1) {
+      statusSelect.value = Array.from(activeInvStatuses)[0];
+    }
+
+    // Initial filter pass to configure table visibility, pagination, and badge count
+    applyInvoiceFilters();
+    updateAdvancedFilterCount();
+
+    // If URL contains action=add_invoice, open modal immediately
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('action') === 'add_invoice') {
+      openAddInvoiceModal();
+    }
+  });
+
+  async function openInvoiceListReviewModal(invoiceId) {
+currentReviewInvoiceId = invoiceId;
+const modal = document.getElementById('invoiceListReviewModal');
+if (!modal) return;
+modal.classList.add('active');
+
+const loadingState = document.getElementById('listReviewLoadingState');
+const errorState = document.getElementById('listReviewErrorState');
+const contentState = document.getElementById('listReviewContentState');
+
+loadingState.style.display = 'flex';
+errorState.style.display = 'none';
+contentState.style.display = 'none';
+cancelListReviewActionForm();
+
+try {
+const response = await fetch(`/api/invoices/${invoiceId}/review/`, {
+headers: { 'Accept': 'application/json' }
+});
+const data = await response.json();
+
+if (!response.ok) {
+loadingState.style.display = 'none';
+errorState.style.display = 'block';
+if (response.status === 401) {
+document.getElementById('listReviewErrorMessage').textContent = 'Session Expired';
+document.getElementById('listReviewErrorDetail').textContent = 'Your session has timed out. Redirecting to login...';
+setTimeout(() => { window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname); }, 1500);
+} else if (response.status === 403) {
+document.getElementById('listReviewErrorMessage').textContent = 'Access Forbidden';
+document.getElementById('listReviewErrorDetail').textContent = data.detail || 'You do not have permission to review this invoice.';
+document.getElementById('btnListReviewRetry').style.display = 'none';
+} else {
+document.getElementById('listReviewErrorMessage').textContent = 'Error Loading Invoice';
+document.getElementById('listReviewErrorDetail').textContent = data.error || data.detail || 'Unable to retrieve review data.';
+document.getElementById('btnListReviewRetry').style.display = 'inline-flex';
+}
+return;
+}
+
+currentReviewData = data;
+renderInvoiceListReviewData(data);
+loadingState.style.display = 'none';
+contentState.style.display = 'flex';
+} catch (err) {
+loadingState.style.display = 'none';
+errorState.style.display = 'block';
+document.getElementById('listReviewErrorMessage').textContent = 'Network Error';
+document.getElementById('listReviewErrorDetail').textContent = 'Unable to connect to the server. Please check your network connection.';
+document.getElementById('btnListReviewRetry').style.display = 'inline-flex';
+}
+}
+
+function renderInvoiceListReviewData(data) {
+// Header & Meta
+document.getElementById('listReviewInvoiceNumber').textContent = '#' + (data.invoice_number || currentReviewInvoiceId);
+const badge = document.getElementById('listReviewStatusBadge');
+badge.textContent = data.status_display || data.status;
+badge.className = `badge-inv-status status-${(data.status || '').toLowerCase()}`;
+
+// Link to detail page
+const detailLink = document.getElementById('listReviewFullDetailLink');
+if (detailLink) detailLink.href = `/invoices/${data.id || currentReviewInvoiceId}/`;
+
+// Overview cards
+document.getElementById('listReviewVendor').textContent = data.vendor?.name || 'Unspecified Vendor';
+document.getElementById('listReviewCompany').textContent = data.company?.name || '';
+document.getElementById('listReviewDate').textContent = data.invoice_date ? `Issued: ${data.invoice_date}` : 'Date: Not specified';
+document.getElementById('listReviewDueDate').textContent = data.due_date ? `Due: ${data.due_date}` : 'No due date';
+
+const curr = data.currency || (window.PLATFORM_SETTINGS && window.PLATFORM_SETTINGS.defaultCurrency) || 'USD';
+document.getElementById('listReviewTotalAmount').textContent = `${curr} ${data.total_amount || '0.00'}`;
+document.getElementById('listReviewSubtotalTax').textContent = `Subtotal: ${curr} ${data.subtotal || '0.00'} • Tax: ${curr} ${data.tax_amount || '0.00'}`;
+
+// AI Confidence & Validation
+const confVal = data.ai_confidence_score != null ? `${Number(data.ai_confidence_score).toFixed(0)}%` : '—';
+const confElem = document.getElementById('listReviewAiConfidence');
+confElem.textContent = confVal;
+if (data.ai_confidence_score >= 85) {
+confElem.style.color = '#15803d';
+} else if (data.ai_confidence_score >= 60) {
+confElem.style.color = '#d97706';
+} else {
+confElem.style.color = '#dc2626';
+}
+
+const valElem = document.getElementById('listReviewValidationStatus');
+if (data.ai_anomaly_detected) {
+valElem.textContent = '⚠️ Discrepancy Flagged';
+valElem.style.color = '#b45309';
+document.getElementById('listReviewAnomalyBanner').style.display = 'flex';
+const anomNotes = data.notes || 'Automated validation check flagged anomalies on this invoice.';
+document.getElementById('listReviewAnomalyText').textContent = anomNotes;
+} else {
+valElem.textContent = '✓ All Checks Verified';
+valElem.style.color = '#15803d';
+document.getElementById('listReviewAnomalyBanner').style.display = 'none';
+}
+
+// Line items
+const items = data.items || [];
+document.getElementById('listReviewItemsCount').textContent = items.length;
+const itemsTbody = document.getElementById('listReviewItemsBody');
+if (items.length === 0) {
+itemsTbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 14px; color: var(--text-muted);">No line items attached.</td></tr>';
+} else {
+itemsTbody.innerHTML = items.map(item => `
+<tr>
+  <td style="padding: 6px 10px; font-weight: 500;">${escapeHtml(item.description)}</td>
+  <td style="padding: 6px 10px; color: var(--text-muted);">${escapeHtml(item.item_code || '—')}</td>
+  <td style="padding: 6px 10px; text-align: right;">${item.quantity}</td>
+  <td style="padding: 6px 10px; text-align: right;">${curr} ${item.unit_price}</td>
+  <td style="padding: 6px 10px; text-align: right; font-weight: 600;">${curr} ${item.total_price}</td>
+</tr>
+`).join('');
+}
+
+// Attached documents
+const docs = data.documents || [];
+document.getElementById('listReviewDocsCount').textContent = docs.length;
+const docsContainer = document.getElementById('listReviewDocsContainer');
+if (docs.length === 0) {
+docsContainer.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted); padding: 4px;">No attached document files.</div>';
+} else {
+docsContainer.innerHTML = docs.map(doc => `
+<div
+  style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 10px; font-size: 0.8rem;">
+  <div style="display: flex; align-items: center; gap: 8px;">
+    <span>📄</span>
+    <span
+      style="font-weight: 600; color: var(--text-primary); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(doc.file_name)}</span>
+    <span style="font-size: 0.725rem; color: var(--text-muted);">(${doc.file_type || 'Doc'})</span>
+    ${doc.has_ocr_text ? '<span style="font-size: 0.7rem; background: #e0e7ff; color: #4338ca; padding: 1px 6px; border-radius: 4px; font-weight: 600;">OCR</span>' : ''}
+  </div>
+  <div>
+    ${doc.preview_url ? `<a href="${doc.preview_url}" target="_blank"
+      style="color: var(--accent-primary); font-weight: 600; text-decoration: none; margin-left: 8px;">View</a>` : ''}
+    ${doc.download_url ? `<a href="${doc.download_url}" download
+      style="color: var(--text-secondary); text-decoration: none; margin-left: 8px;">Download</a>` : ''}
+  </div>
+</div>
+`).join('');
+}
+
+// Review history
+const history = data.review_history || [];
+document.getElementById('listReviewHistoryCount').textContent = history.length;
+const historyContainer = document.getElementById('listReviewHistoryContainer');
+if (history.length === 0) {
+historyContainer.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted); text-align: center; padding: 6px;">No review actions recorded yet.</div>';
+} else {
+historyContainer.innerHTML = history.map(item => `
+<div style="font-size: 0.8rem; border-left: 3px solid #6366f1; padding-left: 8px;">
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <strong style="color: var(--text-primary);">${escapeHtml(item.action)}</strong>
+    <span style="font-size: 0.725rem; color: var(--text-muted);">${item.reviewed_at_formatted || ''}
+      ${item.reviewed_by_username ? 'by ' + escapeHtml(item.reviewed_by_username) : ''}</span>
+  </div>
+  <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">
+    Transition: ${escapeHtml(item.previous_status_display || item.previous_status)} &rarr;
+    ${escapeHtml(item.new_status_display || item.new_status)}
+  </div>
+  ${item.notes ? `<div style="font-size: 0.75rem; color: #475569; margin-top: 2px; font-style: italic;">
+    "${escapeHtml(item.notes)}"</div>` : ''}
+  ${item.rejection_reason && item.rejection_reason !== item.notes ? `<div
+    style="font-size: 0.75rem; color: #dc2626; margin-top: 2px;">Reason: ${escapeHtml(item.rejection_reason)}</div>` :
+  ''}
+  ${item.requested_changes && item.requested_changes !== item.notes ? `<div
+    style="font-size: 0.75rem; color: #b45309; margin-top: 2px;">Changes: ${escapeHtml(item.requested_changes)}</div>` :
+  ''}
+</div>
+`).join('');
+}
+
+// Allowed actions buttons
+const actionsBar = document.getElementById('listReviewAllowedActionsBar');
+const noActionsMsg = document.getElementById('listReviewNoActionsMsg');
+actionsBar.innerHTML = '';
+
+const allowed = data.allowed_actions || [];
+if (allowed.length === 0) {
+noActionsMsg.style.display = 'block';
+} else {
+noActionsMsg.style.display = 'none';
+if (allowed.includes('APPROVE')) {
+actionsBar.innerHTML += `<button type="button" class="btn-workflow-action btn-action-approve"
+  onclick="selectListReviewAction('APPROVE')">✓ Approve Invoice</button>`;
+}
+if (allowed.includes('REQUEST_CHANGES')) {
+actionsBar.innerHTML += `<button type="button" class="btn-workflow-action btn-action-request-changes"
+  onclick="selectListReviewAction('REQUEST_CHANGES')">⚠ Request Changes</button>`;
+}
+if (allowed.includes('MARK_PAID')) {
+actionsBar.innerHTML += `<button type="button" class="btn-workflow-action btn-action-paid"
+  onclick="selectListReviewAction('MARK_PAID')">💳 Mark Paid</button>`;
+}
+if (allowed.includes('REJECT')) {
+actionsBar.innerHTML += `<button type="button" class="btn-workflow-action btn-action-reject"
+  onclick="selectListReviewAction('REJECT')">✕ Reject</button>`;
+}
+if (allowed.includes('SUBMIT_FOR_REVIEW')) {
+actionsBar.innerHTML += `<button type="button" class="btn-workflow-action btn-action-submit"
+  onclick="selectListReviewAction('SUBMIT_FOR_REVIEW')">⟳ Submit for Review</button>`;
+}
+}
+}
+
+function selectListReviewAction(action) {
+currentSelectedReviewAction = action;
+const formContainer = document.getElementById('listReviewActionFormContainer');
+const errBanner = document.getElementById('listReviewActionFormErrorBanner');
+errBanner.style.display = 'none';
+
+document.getElementById('listReviewApproveSubform').style.display = 'none';
+document.getElementById('listReviewRejectSubform').style.display = 'none';
+document.getElementById('listReviewRequestChangesSubform').style.display = 'none';
+document.getElementById('listReviewMarkPaidSubform').style.display = 'none';
+
+document.getElementById('listReviewRejectErr').style.display = 'none';
+document.getElementById('listReviewReqChangesErr').style.display = 'none';
+
+const submitBtn = document.getElementById('btnSubmitListReviewAction');
+const submitText = document.getElementById('btnSubmitListReviewActionText');
+submitBtn.disabled = false;
+submitBtn.className = 'btn-inv-apply';
+
+if (action === 'APPROVE') {
+document.getElementById('listReviewApproveSubform').style.display = 'block';
+submitText.textContent = 'Confirm Approval';
+submitBtn.style.background = '#16a34a';
+setTimeout(() => document.getElementById('listReviewApproveNotes')?.focus(), 50);
+} else if (action === 'REJECT') {
+document.getElementById('listReviewRejectSubform').style.display = 'block';
+submitText.textContent = 'Confirm Rejection';
+submitBtn.style.background = '#dc2626';
+setTimeout(() => document.getElementById('listReviewRejectReason')?.focus(), 50);
+} else if (action === 'REQUEST_CHANGES') {
+document.getElementById('listReviewRequestChangesSubform').style.display = 'block';
+submitText.textContent = 'Send Change Request';
+submitBtn.style.background = '#d97706';
+setTimeout(() => document.getElementById('listReviewRequestChangesText')?.focus(), 50);
+} else if (action === 'MARK_PAID') {
+document.getElementById('listReviewMarkPaidSubform').style.display = 'block';
+submitText.textContent = 'Confirm Payment';
+submitBtn.style.background = '#0284c7';
+setTimeout(() => document.getElementById('listReviewPaymentRef')?.focus(), 50);
+} else if (action === 'SUBMIT_FOR_REVIEW') {
+document.getElementById('listReviewApproveSubform').style.display = 'block';
+submitText.textContent = 'Submit For Review';
+submitBtn.style.background = '#4f46e5';
+}
+
+formContainer.style.display = 'block';
+}
+
+function cancelListReviewActionForm() {
+const formContainer = document.getElementById('listReviewActionFormContainer');
+if (formContainer) formContainer.style.display = 'none';
+currentSelectedReviewAction = null;
+}
+
+async function executeListReviewAction() {
+if (!currentReviewInvoiceId || !currentSelectedReviewAction) return;
+
+const action = currentSelectedReviewAction;
+const errBanner = document.getElementById('listReviewActionFormErrorBanner');
+const errText = document.getElementById('listReviewActionFormErrorText');
+errBanner.style.display = 'none';
+
+const payload = { action: action };
+
+if (action === 'APPROVE') {
+const notes = document.getElementById('listReviewApproveNotes').value.trim();
+if (notes) payload.notes = notes;
+const clearCheck = document.getElementById('listReviewClearAnomCheck');
+if (clearCheck) payload.clear_anomalies = clearCheck.checked;
+} else if (action === 'REJECT') {
+const reason = document.getElementById('listReviewRejectReason').value.trim();
+if (!reason) {
+document.getElementById('listReviewRejectErr').style.display = 'block';
+document.getElementById('listReviewRejectReason').focus();
+return;
+}
+payload.rejection_reason = reason;
+payload.notes = reason;
+} else if (action === 'REQUEST_CHANGES') {
+const changes = document.getElementById('listReviewRequestChangesText').value.trim();
+if (!changes) {
+document.getElementById('listReviewReqChangesErr').style.display = 'block';
+document.getElementById('listReviewRequestChangesText').focus();
+return;
+}
+payload.requested_changes = changes;
+payload.notes = changes;
+} else if (action === 'MARK_PAID') {
+const notes = document.getElementById('listReviewMarkPaidNotes').value.trim();
+const ref = document.getElementById('listReviewPaymentRef').value.trim();
+const method = document.getElementById('listReviewPaymentMethod').value;
+if (notes) payload.notes = notes;
+if (ref) payload.payment_reference = ref;
+if (method) payload.payment_method = method;
+} else if (action === 'SUBMIT_FOR_REVIEW') {
+const notes = document.getElementById('listReviewApproveNotes').value.trim();
+if (notes) payload.notes = notes;
+}
+
+const submitBtn = document.getElementById('btnSubmitListReviewAction');
+const submitText = document.getElementById('btnSubmitListReviewActionText');
+const originalLabel = submitText.textContent;
+
+submitBtn.disabled = true;
+submitText.innerHTML = '<span class="btn-spinner" style="width: 14px; height: 14px; margin-right: 6px;"></span> Submitting...';
+
+try {
+const res = await fetch(`/api/invoices/${currentReviewInvoiceId}/review/`, {
+method: 'POST',
+headers: {
+'Content-Type': 'application/json',
+'X-CSRFToken': getCookie('csrftoken'),
+},
+body: JSON.stringify(payload),
+});
+const data = await res.json();
+
+if (!res.ok) {
+let msg = 'Failed to submit review action.';
+if (res.status === 401) {
+msg = 'Session expired. Redirecting...';
+setTimeout(() => { window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname); }, 1500);
+} else if (res.status === 403) {
+msg = data.detail || 'Permission denied: You do not have permission to execute this review action.';
+} else if (data.error) {
+msg = data.error;
+} else if (data.detail) {
+msg = data.detail;
+} else if (data.rejection_reason) {
+msg = Array.isArray(data.rejection_reason) ? data.rejection_reason.join(', ') : data.rejection_reason;
+} else if (data.requested_changes) {
+msg = Array.isArray(data.requested_changes) ? data.requested_changes.join(', ') : data.requested_changes;
+} else if (typeof data === 'object') {
+const k = Object.keys(data)[0];
+if (k) msg = `${k}: ${Array.isArray(data[k]) ? data[k].join(', ') : data[k]}`;
+}
+errText.textContent = msg;
+errBanner.style.display = 'flex';
+submitBtn.disabled = false;
+submitText.textContent = originalLabel;
+return;
+}
+
+showToast(data.message || `Invoice review decision '${action}' submitted successfully!`, true);
+
+// Dynamically update the row in the table
+const row = document.getElementById(`invRow${currentReviewInvoiceId}`);
+if (row && data.new_status) {
+row.dataset.status = data.new_status;
+const statusCell = row.querySelector('.badge-inv-status');
+if (statusCell) {
+statusCell.className = `badge-inv-status status-${data.new_status.toLowerCase()}`;
+const statusDot = statusCell.querySelector('.status-dot');
+const dotHtml = statusDot ? statusDot.outerHTML : '<span class="status-dot"></span>';
+statusCell.innerHTML = `${dotHtml} ${data.new_status.replace('_', ' ')}`;
+}
+}
+
+// Re-fetch review data in the modal to refresh history and allowed actions
+      await openInvoiceListReviewModal(currentReviewInvoiceId);
+    } catch (err) {
+      errText.textContent = 'Network error or server unavailable. Please try again.';
+      errBanner.style.display = 'flex';
+      submitBtn.disabled = false;
+      submitText.textContent = originalLabel;
+    }
+  }
+</script>
+
+{% endblock %}

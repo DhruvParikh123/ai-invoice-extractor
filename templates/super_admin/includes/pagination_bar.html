@@ -1,0 +1,33 @@
+{% load platform_tags %}
+{% if page_obj and page_obj.paginator.count > 0 %}
+<div class="pagination-footer">
+  <div class="pagination-info">
+    Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} {{ item_label|default:'items' }}
+  </div>
+  <div class="pagination-controls">
+    {% if page_obj.has_previous %}
+      <a href="?{% query_transform page=page_obj.previous_page_number %}" class="btn-page-nav" title="Previous page">&larr; Previous</a>
+    {% else %}
+      <button type="button" class="btn-page-nav" disabled aria-disabled="true">&larr; Previous</button>
+    {% endif %}
+
+    <div class="pagination-pages">
+      {% for p in page_obj|elided_pages %}
+        {% if p.is_ellipsis %}
+          <span class="pagination-ellipsis">&hellip;</span>
+        {% elif p.is_active %}
+          <button type="button" class="btn-page-number active" aria-current="page">{{ p.num }}</button>
+        {% else %}
+          <a href="?{% query_transform page=p.num %}" class="btn-page-number" title="Page {{ p.num }}">{{ p.num }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    {% if page_obj.has_next %}
+      <a href="?{% query_transform page=page_obj.next_page_number %}" class="btn-page-nav" title="Next page">Next &rarr;</a>
+    {% else %}
+      <button type="button" class="btn-page-nav" disabled aria-disabled="true">Next &rarr;</button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

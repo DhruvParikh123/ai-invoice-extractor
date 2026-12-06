@@ -1,0 +1,31 @@
+[Unit]
+Description=AI Invoice Assistant Gunicorn Web Application
+After=network.target mysql.service postgresql.service redis.service
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/ai_invoice_assistant
+EnvironmentFile=/var/www/ai_invoice_assistant/.env
+ExecStart=/var/www/ai_invoice_assistant/venv/bin/gunicorn \
+    -c /var/www/ai_invoice_assistant/deployment/gunicorn/gunicorn.conf.py \
+    ai_invoice_assistant.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=30
+PrivateTmp=true
+Restart=always
+RestartSec=3
+
+# Resource Security limits
+LimitNOFILE=65535
+
+# Runtime socket directory
+RuntimeDirectory=gunicorn
+RuntimeDirectoryMode=0755
+LogsDirectory=gunicorn
+LogsDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

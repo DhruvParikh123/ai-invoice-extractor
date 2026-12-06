@@ -1,0 +1,246 @@
+{% load static %}
+<aside class="app-sidebar super-admin-sidebar" id="appSidebar" aria-label="Platform Super Admin Navigation">
+  <!-- 1. BRANDING & WORKSPACE BADGE -->
+  <div class="sidebar-header" style="flex-direction: column; align-items: flex-start; justify-content: center; height: 76px; padding: 12px 16px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
+      <a href="{% url 'super_admin:dashboard' %}" class="sidebar-brand-link" title="Platform Super Admin">
+        <div class="sidebar-brand-icon" style="background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div class="sidebar-brand-text">
+          <span class="sidebar-brand-title">
+            {{ platform_name|default:"AI Invoice Assistant" }} <span class="platform-brand-badge"><span class="platform-pill-pulse"></span>Platform</span>
+          </span>
+        </div>
+      </a>
+      <button type="button" class="btn-sidebar-close-mobile" onclick="closeMobileSidebar()" aria-label="Close navigation">&times;</button>
+    </div>
+  </div>
+
+  <!-- WORKSPACE SWITCHER LINK -->
+  <div class="sidebar-platform-header">
+    <div class="sidebar-platform-tag">
+      <span>SUPER ADMIN PORTAL</span>
+    </div>
+  </div>
+
+  <!-- 2. NAVIGATION LIST -->
+  <div class="sidebar-nav-container">
+    <!-- SECTION: OVERVIEW -->
+    <a href="{% url 'super_admin:dashboard' %}"
+       class="sidebar-nav-item {% if active_nav == 'overview' %}active{% endif %}"
+       id="adminNavOverview"
+       data-tooltip="Overview"
+       title="Platform Overview">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Overview</span>
+    </a>
+
+    <!-- SECTION: PLATFORM -->
+    <div class="sidebar-section-label" style="margin-top: 14px;">PLATFORM</div>
+
+    <!-- Companies -->
+    <a href="{% url 'super_admin:companies' %}"
+       class="sidebar-nav-item {% if active_nav == 'companies' %}active{% endif %}"
+       id="adminNavCompanies"
+       data-tooltip="Companies"
+       title="Companies Management">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+          <line x1="9" y1="22" x2="9" y2="22.01"></line>
+          <line x1="15" y1="22" x2="15" y2="22.01"></line>
+          <line x1="9" y1="18" x2="9" y2="18.01"></line>
+          <line x1="15" y1="18" x2="15" y2="18.01"></line>
+          <line x1="9" y1="14" x2="9" y2="14.01"></line>
+          <line x1="15" y1="14" x2="15" y2="14.01"></line>
+          <line x1="9" y1="10" x2="9" y2="10.01"></line>
+          <line x1="15" y1="10" x2="15" y2="10.01"></line>
+          <line x1="9" y1="6" x2="9" y2="6.01"></line>
+          <line x1="15" y1="6" x2="15" y2="6.01"></line>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Companies</span>
+      {% if metrics.total_companies %}
+      <span class="sidebar-nav-badge" style="background: rgba(124, 58, 237, 0.1); color: #6d28d9;">{{ metrics.total_companies }}</span>
+      {% endif %}
+    </a>
+
+    <!-- Users -->
+    <a href="{% url 'super_admin:users' %}"
+       class="sidebar-nav-item {% if active_nav == 'users' %}active{% endif %}"
+       id="adminNavUsers"
+       data-tooltip="Users"
+       title="Platform Users">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Users</span>
+      {% if metrics.total_users %}
+      <span class="sidebar-nav-badge">{{ metrics.total_users }}</span>
+      {% endif %}
+    </a>
+
+    <!-- Subscriptions -->
+    <a href="{% url 'super_admin:subscriptions' %}"
+       class="sidebar-nav-item {% if active_nav == 'subscriptions' %}active{% endif %}"
+       id="adminNavSubscriptions"
+       data-tooltip="Subscriptions"
+       title="Subscriptions & Billing">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Subscriptions</span>
+    </a>
+
+    <!-- Packages -->
+    <a href="{% url 'super_admin:packages' %}"
+       class="sidebar-nav-item {% if active_nav == 'packages' %}active{% endif %}"
+       id="adminNavPackages"
+       data-tooltip="Packages"
+       title="Packages & Plan Tiers">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line>
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+          <line x1="12" y1="22.08" x2="12" y2="12"></line>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Packages</span>
+    </a>
+
+    <!-- SECTION: MONITORING -->
+    <div class="sidebar-section-label" style="margin-top: 14px;">MONITORING</div>
+
+    <!-- Usage -->
+    <a href="{% url 'super_admin:usage' %}"
+       class="sidebar-nav-item {% if active_nav == 'usage' %}active{% endif %}"
+       id="adminNavUsage"
+       data-tooltip="Usage"
+       title="Usage & Telemetry">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Usage</span>
+    </a>
+
+    <!-- Background Jobs -->
+    <a href="{% url 'super_admin:jobs' %}"
+       class="sidebar-nav-item {% if active_nav == 'jobs' %}active{% endif %}"
+       id="adminNavJobs"
+       data-tooltip="Background Jobs"
+       title="Background Processing Jobs">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Background Jobs</span>
+    </a>
+
+    <!-- System Health -->
+    <a href="{% url 'super_admin:system' %}"
+       class="sidebar-nav-item {% if active_nav == 'system' %}active{% endif %}"
+       id="adminNavSystem"
+       data-tooltip="System Health"
+       title="System Health">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">System Health</span>
+      <span class="sidebar-nav-badge badge-live">Live</span>
+    </a>
+
+    <!-- Audit Logs -->
+    <a href="{% url 'super_admin:audit_logs' %}"
+       class="sidebar-nav-item {% if active_nav == 'audit_logs' %}active{% endif %}"
+       id="adminNavAuditLogs"
+       data-tooltip="Audit Logs"
+       title="Platform Audit Logs">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Audit Logs</span>
+    </a>
+
+    <!-- SECTION: SETTINGS -->
+    <div class="sidebar-section-label" style="margin-top: 14px;">SETTINGS</div>
+
+    <!-- Platform Settings -->
+    <a href="{% url 'super_admin:settings' %}"
+       class="sidebar-nav-item {% if active_nav == 'settings' %}active{% endif %}"
+       id="adminNavSettings"
+       data-tooltip="Platform Settings"
+       title="Platform Settings">
+      <span class="sidebar-nav-icon">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </span>
+      <span class="sidebar-nav-label">Platform Settings</span>
+    </a>
+  </div>
+
+  <!-- 3. USER PROFILE AREA (BOTTOM OF SIDEBAR) -->
+  <div class="sidebar-footer">
+    <a href="{% url 'super_admin:profile' %}" class="sidebar-user-card {% if active_nav == 'profile' %}active{% endif %}" style="text-decoration: none; color: inherit;" title="Super Admin Profile">
+      <div class="sidebar-user-avatar" style="background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%);">
+        {% if user.avatar %}
+          <img src="{{ user.avatar.url }}" alt="{{ user.username }}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+        {% else %}
+          {{ user.first_name|default:user.username|first|upper }}
+        {% endif %}
+      </div>
+      <div class="sidebar-user-meta">
+        <div class="sidebar-user-name">{{ user.first_name|default:user.username }}</div>
+        <div class="sidebar-user-role" style="color: #7c3aed; font-weight: 700;">Super Admin</div>
+      </div>
+    </a>
+    {% if request.is_impersonating or request.session.is_impersonating %}
+      <a href="{% url 'super_admin:impersonate_exit' %}" class="btn-sidebar-signout btn-sidebar-stop-impersonate" title="Stop Impersonation" aria-label="Stop Impersonation" id="adminSidebarStopImpersonationBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 14 4 9 9 4"></polyline>
+          <path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>
+        </svg>
+        <span class="signout-label">Stop Impersonation</span>
+      </a>
+    {% else %}
+      <a href="{% url 'logout' %}" class="btn-sidebar-signout" title="Sign Out" aria-label="Sign Out">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        <span class="signout-label">Sign Out</span>
+      </a>
+    {% endif %}
+  </div>
+</aside>

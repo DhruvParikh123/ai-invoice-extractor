@@ -1,0 +1,5 @@
+run_id,mode,stage_target,total_submitted,total_accepted,completed,failed,timed_out,success_rate_pct,total_upload_duration_s,total_processing_duration_s,avg_processing_duration_s,p95_processing_duration_s,throughput_docs_per_min,baseline_cpu_pct,peak_cpu_pct,baseline_mem_mb,peak_mem_mb,duplicate_invoices_detected,item_count_mismatch,math_reconciliation_errors
+b2c088aa,MOCKED,5,5,5,5,0,0,100.0,0.622,0.269,0.067,0.069,1115.2,9.5,12.4,11830.1796875,11875.9140625,False,False,0
+b2c088aa,MOCKED,10,10,10,10,0,0,100.0,0.226,0.792,0.125,0.465,757.6,10.2,5.2,11874.19921875,11902.49609375,False,False,0
+b2c088aa,MOCKED,25,25,25,25,0,0,100.0,0.461,1.725,0.172,0.893,869.6,13.7,12.5,11925.71875,12014.51953125,False,False,0
+b2c088aa,MOCKED,50,50,50,50,0,0,100.0,0.857,4.147,0.538,2.992,723.4,6.7,11.7,12003.88671875,12061.34765625,False,False,0

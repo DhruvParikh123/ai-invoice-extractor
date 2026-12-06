@@ -1,0 +1,23 @@
+{
+  "run_id": "33f10115",
+  "mode": "MOCKED",
+  "stage_target": 5,
+  "total_submitted": 5,
+  "total_accepted": 5,
+  "completed": 5,
+  "failed": 0,
+  "timed_out": 0,
+  "success_rate_pct": 100.0,
+  "total_upload_duration_s": 0.531,
+  "total_processing_duration_s": 0.108,
+  "avg_processing_duration_s": 0.025,
+  "p95_processing_duration_s": 0.083,
+  "throughput_docs_per_min": 2777.8,
+  "baseline_cpu_pct": 9.1,
+  "peak_cpu_pct": 17.6,
+  "baseline_mem_mb": 12210.828125,
+  "peak_mem_mb": 12257.0625,
+  "duplicate_invoices_detected": false,
+  "item_count_mismatch": true,
+  "math_reconciliation_errors": 0
+}
