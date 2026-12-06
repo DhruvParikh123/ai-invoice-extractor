@@ -407,7 +407,7 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [
     BASE_DIR / "static",
 ]
-STATIC_ROOT = BASE_DIR / "staticfiles_build" / "static" if IS_VERCEL else BASE_DIR / "staticfiles"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 if _has_whitenoise:
     WHITENOISE_USE_FINDERS = IS_VERCEL and not STATIC_ROOT.exists()
@@ -416,11 +416,7 @@ if _has_whitenoise:
             "BACKEND": "django.core.files.storage.FileSystemStorage",
         },
         "staticfiles": {
-            "BACKEND": (
-                "whitenoise.storage.CompressedStaticFilesStorage"
-                if not IS_VERCEL or STATIC_ROOT.exists()
-                else "django.contrib.staticfiles.storage.StaticFilesStorage"
-            ),
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
 
