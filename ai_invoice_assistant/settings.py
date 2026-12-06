@@ -212,19 +212,77 @@ def _resolve_database_config():
     """
     Build DATABASES['default'] supporting:
       1. Managed PostgreSQL / Prisma Postgres URL env vars
-         (DATABASE_URL, POSTGRES_URL, DIRECT_URL, POSTGRES_URL_NON_POOLING)
+         (DATABASE_URL, DATABASE_URL_POOLED, POSTGRES_URL, PRISMA_DATABASE_URL, DIRECT_URL,
+          and Vercel custom-prefixed *_POSTGRES_URL / *_DATABASE_URL variables)
       2. Explicit DB_* env vars (PostgreSQL, MySQL, SQLite)
     """
     is_migration_cmd = any(cmd in sys.argv for cmd in ("migrate", "makemigrations", "showmigrations"))
-    url_candidates = (
-        ("DIRECT_URL", "POSTGRES_URL_NON_POOLING", "DATABASE_URL_UNPOOLED", "DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL", "DATABASE_URL_POOLED")
-        if is_migration_cmd
-        else ("DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL", "DATABASE_URL_POOLED", "DIRECT_URL", "POSTGRES_URL_NON_POOLING", "DATABASE_URL_UNPOOLED")
-    )
+    if is_migration_cmd:
+        exact_candidates = (
+            "DIRECT_URL",
+            "POSTGRES_URL_NON_POOLING",
+            "DATABASE_URL_UNPOOLED",
+            "DATABASE_URL",
+            "POSTGRES_URL",
+            "PRISMA_DATABASE_URL",
+            "POSTGRES_PRISMA_URL",
+            "DATABASE_URL_POOLED",
+        )
+        suffix_candidates = (
+            "_DIRECT_URL",
+            "_POSTGRES_URL_NON_POOLING",
+            "_DATABASE_URL_UNPOOLED",
+            "_DATABASE_URL",
+            "_POSTGRES_URL",
+            "_PRISMA_DATABASE_URL",
+        )
+    elif IS_VERCEL:
+        exact_candidates = (
+            "DATABASE_URL_POOLED",
+            "POSTGRES_PRISMA_URL",
+            "DATABASE_URL",
+            "POSTGRES_URL",
+            "PRISMA_DATABASE_URL",
+            "DIRECT_URL",
+            "POSTGRES_URL_NON_POOLING",
+            "DATABASE_URL_UNPOOLED",
+        )
+        suffix_candidates = (
+            "_DATABASE_URL_POOLED",
+            "_POSTGRES_PRISMA_URL",
+            "_DATABASE_URL",
+            "_POSTGRES_URL",
+            "_PRISMA_DATABASE_URL",
+            "_DIRECT_URL",
+        )
+    else:
+        exact_candidates = (
+            "DATABASE_URL",
+            "POSTGRES_URL",
+            "POSTGRES_PRISMA_URL",
+            "DATABASE_URL_POOLED",
+            "PRISMA_DATABASE_URL",
+            "DIRECT_URL",
+            "POSTGRES_URL_NON_POOLING",
+            "DATABASE_URL_UNPOOLED",
+        )
+        suffix_candidates = (
+            "_DATABASE_URL",
+            "_POSTGRES_URL",
+            "_PRISMA_DATABASE_URL",
+            "_DATABASE_URL_POOLED",
+            "_DIRECT_URL",
+        )
+
+    ordered_keys = list(exact_candidates)
+    for suffix in suffix_candidates:
+        for env_key in sorted(os.environ.keys()):
+            if env_key.endswith(suffix) and env_key not in ordered_keys:
+                ordered_keys.append(env_key)
 
     selected_url = None
     saw_prisma_accelerate = False
-    for env_key in url_candidates:
+    for env_key in ordered_keys:
         val = (os.environ.get(env_key) or "").strip()
         if not val:
             continue
@@ -233,9 +291,6 @@ def _resolve_database_config():
             break
         if val.startswith("prisma+postgres://"):
             saw_prisma_accelerate = True
-
-    if not selected_url and (os.environ.get("PRISMA_DATABASE_URL") or "").strip().startswith("prisma+postgres://"):
-        saw_prisma_accelerate = True
 
     if selected_url:
         parsed = urllib.parse.urlparse(selected_url)
@@ -263,11 +318,16 @@ def _resolve_database_config():
             db_cfg["OPTIONS"] = options
         return db_cfg
 
-    if saw_prisma_accelerate and IS_VERCEL:
+    if IS_VERCEL and "test" not in sys.argv and not os.environ.get("DB_HOST") and "sqlite" not in os.environ.get("DB_ENGINE", "").lower():
         from django.core.exceptions import ImproperlyConfigured
+        if saw_prisma_accelerate:
+            raise ImproperlyConfigured(
+                "Only a prisma+postgres:// Accelerate URL was found. Django requires a direct "
+                "postgres:// or postgresql:// connection string in DATABASE_URL or POSTGRES_URL."
+            )
         raise ImproperlyConfigured(
-            "Only a prisma+postgres:// Accelerate URL was found. Django requires a direct "
-            "postgres:// or postgresql:// connection string (set DATABASE_URL or POSTGRES_URL)."
+            "No PostgreSQL connection URL was found on Vercel. Connect Prisma Postgres to this Vercel project "
+            "(Storage -> Connect Project) or set DATABASE_URL / POSTGRES_URL in Vercel Environment Variables, then redeploy."
         )
 
     _db_engine_env = os.environ.get("DB_ENGINE", "").lower()
