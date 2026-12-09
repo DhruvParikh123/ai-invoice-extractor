@@ -1,2 +1,0 @@
-run_id,mode,stage_target,total_submitted,total_accepted,completed,failed,timed_out,success_rate_pct,total_upload_duration_s,total_processing_duration_s,avg_processing_duration_s,p95_processing_duration_s,throughput_docs_per_min,baseline_cpu_pct,peak_cpu_pct,baseline_mem_mb,peak_mem_mb,duplicate_invoices_detected,item_count_mismatch,math_reconciliation_errors
-4ed0ceed,MOCKED,5,5,5,5,0,0,100.0,0.542,0.432,0.094,0.168,694.4,4.8,14.4,11803.49609375,11844.0390625,False,False,0

@@ -4,8 +4,10 @@
 
 # Environment files and credentials
 .env
-.env.local
-.env.production
+.env.*
+!.env.example
+!.env.staging.example
+!.env.test.example
 *.pem
 *.key
 *.cert
@@ -60,7 +62,12 @@ Thumbs.db
 *.swp
 *~
 
-# Testing & Coverage
+# Testing, Coverage & Generated Reports
 .coverage
 htmlcov/
 .pytest_cache/
+reports/junit.xml
+reports/report.html
+reports/load_test_*.json
+reports/load_test_summary_*.csv
+reports/test_*
