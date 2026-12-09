@@ -1077,9 +1077,10 @@ class DocumentFileDownloadView(APIView):
             return response
 
         # Standard Django FileResponse (safe streaming)
+        as_attachment = str(request.query_params.get("download", "")).lower() in ("1", "true", "yes")
         try:
             file_handle = doc.file.open("rb")
-            return FileResponse(file_handle, as_attachment=False, filename=doc.file_name)
+            return FileResponse(file_handle, as_attachment=as_attachment, filename=doc.file_name)
         except (FileNotFoundError, ValueError):
             raise Http404("File not found on storage.")
 

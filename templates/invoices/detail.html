@@ -2918,11 +2918,11 @@
                 </div>
                 {% endif %}
                 {% if primary_doc and primary_doc.file %}
-                <a href="{{ primary_doc.file.url }}" target="_blank" class="btn-doc-header-action"
+                <a href="{{ primary_doc.file_url }}" target="_blank" class="btn-doc-header-action"
                   id="btnDocExternalOpen">
                   <span>Open File ↗</span>
                 </a>
-                <a href="{{ primary_doc.file.url }}" download class="btn-doc-header-action" id="btnDocDownload">
+                <a href="{{ primary_doc.file_url }}?download=1" download="{{ primary_doc.file_name }}" class="btn-doc-header-action" id="btnDocDownload">
                   <span>Download</span>
                 </a>
                 {% endif %}
@@ -3050,8 +3050,8 @@
                     <td style="text-align: right;">
                       <div style="display: inline-flex; gap: 6px;">
                         {% if doc.file %}
-                        <a href="{{ doc.file.url }}" target="_blank" class="btn-doc-action">View</a>
-                        <a href="{{ doc.file.url }}" download class="btn-doc-action btn-doc-download">Download</a>
+                        <a href="{{ doc.file_url }}" target="_blank" class="btn-doc-action">View</a>
+                        <a href="{{ doc.file_url }}?download=1" download="{{ doc.file_name }}" class="btn-doc-action btn-doc-download">Download</a>
                         {% endif %}
                         <button type="button" class="btn-doc-action btn-doc-delete"
                           onclick="deleteDocument({{ doc.id }}, '{{ doc.file_name }}')">
@@ -4735,7 +4735,7 @@
   "{{ doc.id }}": {
     id: {{ doc.id }},
     fileName: "{{ doc.file_name|escapejs }}",
-    fileUrl: "{% if doc.file %}{{ doc.file.url|escapejs }}{% endif %}",
+    fileUrl: "{% if doc.file %}{{ doc.file_url|escapejs }}{% endif %}",
     fileType: "{{ doc.file_type|escapejs }}",
     isPdf: {% if doc.file_type == 'PDF' or '.pdf' in doc.file_name|lower %}true{% else %}false{% endif %},
     ocrText: `{{ doc.ocr_extracted_text|default:ai_analysis.ocr_text|escapejs }}`,
@@ -4961,7 +4961,10 @@
     const openBtn = document.getElementById('btnDocExternalOpen');
     if (openBtn && data.fileUrl) openBtn.href = data.fileUrl;
     const downloadBtn = document.getElementById('btnDocDownload');
-    if (downloadBtn && data.fileUrl) downloadBtn.href = data.fileUrl;
+    if (downloadBtn && data.fileUrl) {
+      downloadBtn.href = `${data.fileUrl}?download=1`;
+      downloadBtn.download = data.fileName || '';
+    }
 
     // Update OCR text and stats
     const ocrEl = document.getElementById('ocrMainText');
@@ -4999,7 +5002,7 @@
     // Initial document stream render
     {% if primary_doc and primary_doc.file %}
     loadAndRenderDocument(
-      "{{ primary_doc.file.url|escapejs }}",
+      "{{ primary_doc.file_url|escapejs }}",
       {% if primary_doc.file_type == 'PDF' or '.pdf' in primary_doc.file_name|lower %}true{% else %}false{% endif %}
     );
     {% endif %}

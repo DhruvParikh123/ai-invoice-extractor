@@ -63,10 +63,11 @@ class InvoiceDocumentSerializer(serializers.ModelSerializer):
     def get_file_url(self, obj):
         if bool(getattr(obj, "file", None)):
             try:
+                rel_url = obj.file_url or obj.file.url
                 request = self.context.get("request")
-                if request:
-                    return request.build_absolute_uri(obj.file.url)
-                return obj.file.url
+                if request and rel_url:
+                    return request.build_absolute_uri(rel_url)
+                return rel_url
             except ValueError:
                 return None
         return None

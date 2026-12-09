@@ -974,8 +974,9 @@ class InvoiceReviewDetailSerializer(InvoiceSerializer):
             file_url = None
             if bool(getattr(doc, "file", None)):
                 try:
+                    rel_url = doc.file_url or doc.file.url
                     request = self.context.get("request")
-                    file_url = request.build_absolute_uri(doc.file.url) if request else doc.file.url
+                    file_url = request.build_absolute_uri(rel_url) if (request and rel_url) else rel_url
                 except ValueError:
                     file_url = None
             docs.append({

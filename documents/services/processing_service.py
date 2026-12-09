@@ -262,7 +262,7 @@ class DocumentProcessingService:
                     "id": document.id,
                     "file_name": document.file_name,
                     "file_type": document.file_type,
-                    "file_url": document.file.url if document.file else None,
+                    "file_url": document.file_url if document.file else None,
                     "status": document.status,
                     "processed_at": document.processed_at.isoformat() if document.processed_at else None,
                 },
