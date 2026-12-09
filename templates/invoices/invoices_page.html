@@ -2409,6 +2409,15 @@
         throw new Error((data && data.error) || 'Failed to queue retry.');
       }
 
+      if (data.invoice && data.pipeline_stage === 'COMPLETED') {
+        updatePipelineStage('stageQueue', 'completed');
+        updatePipelineStage('stageAI', 'completed');
+        updatePipelineStage('stageValidation', 'completed');
+        updatePipelineStage('stageSave', 'completed');
+        showAddInvoiceSuccessResult(data);
+        return;
+      }
+
       // Transition back to processing state UI
       document.getElementById('addInvErrorState').style.display = 'none';
       document.getElementById('addInvProcessingState').style.display = 'block';

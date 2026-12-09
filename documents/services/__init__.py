@@ -137,8 +137,13 @@ def process_document_text_extraction(
 
     try:
         # Open file buffer or read path
-        if hasattr(document.file, "path") and os.path.exists(document.file.path):
-            extracted_text, page_count = extract_text_from_pdf(document.file.path)
+        try:
+            disk_path = document.file.path
+        except (NotImplementedError, AttributeError, ValueError):
+            disk_path = None
+
+        if disk_path and os.path.exists(disk_path):
+            extracted_text, page_count = extract_text_from_pdf(disk_path)
         else:
             document.file.open("rb")
             extracted_text, page_count = extract_text_from_pdf(document.file)

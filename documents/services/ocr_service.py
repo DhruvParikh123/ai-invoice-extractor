@@ -296,19 +296,25 @@ def extract_text_from_image(file_source: Union[str, Path, Any], lang: str = "en"
     try:
         if isinstance(file_source, (str, Path)) and os.path.exists(str(file_source)):
             image_path = str(file_source)
-        elif hasattr(file_source, "path") and os.path.exists(file_source.path):
-            image_path = file_source.path
         else:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
-                if hasattr(file_source, "read"):
-                    content = file_source.read()
-                    if hasattr(file_source, "seek"):
-                        file_source.seek(0)
-                    tmp.write(content)
-                elif isinstance(file_source, bytes):
-                    tmp.write(file_source)
-                temp_file_path = tmp.name
-            image_path = temp_file_path
+            try:
+                disk_path = file_source.path
+            except (NotImplementedError, AttributeError, ValueError):
+                disk_path = None
+
+            if disk_path and os.path.exists(disk_path):
+                image_path = disk_path
+            else:
+                with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
+                    if hasattr(file_source, "read"):
+                        content = file_source.read()
+                        if hasattr(file_source, "seek"):
+                            file_source.seek(0)
+                        tmp.write(content)
+                    elif isinstance(file_source, bytes):
+                        tmp.write(file_source)
+                    temp_file_path = tmp.name
+                image_path = temp_file_path
 
         data = ocr.extract_text_and_layout(image_path)
         return data["full_text"]
@@ -347,8 +353,13 @@ def process_document_ocr(
     temp_file_path = None
 
     try:
-        if hasattr(document.file, "path") and os.path.exists(document.file.path):
-            file_to_process = document.file.path
+        try:
+            disk_path = document.file.path
+        except (NotImplementedError, AttributeError, ValueError):
+            disk_path = None
+
+        if disk_path and os.path.exists(disk_path):
+            file_to_process = disk_path
         else:
             suffix = os.path.splitext(document.file_name or "doc")[1] or ".bin"
             with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:

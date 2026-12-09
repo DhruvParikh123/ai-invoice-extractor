@@ -409,14 +409,29 @@ STATICFILES_DIRS = [
 ]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+_default_file_backend = (
+    "documents.storage.DatabaseFileStorage"
+    if IS_VERCEL
+    else "django.core.files.storage.FileSystemStorage"
+)
+
 if _has_whitenoise:
     WHITENOISE_USE_FINDERS = IS_VERCEL and not STATIC_ROOT.exists()
     STORAGES = {
         "default": {
-            "BACKEND": "django.core.files.storage.FileSystemStorage",
+            "BACKEND": _default_file_backend,
         },
         "staticfiles": {
             "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
+elif IS_VERCEL:
+    STORAGES = {
+        "default": {
+            "BACKEND": _default_file_backend,
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
         },
     }
 
@@ -607,13 +622,22 @@ CELERY_REDIS_BACKEND_HEALTH_CHECK_INTERVAL = 25
 CELERY_REDIS_MAX_CONNECTIONS = 50
 
 _celery_eager_env = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "").strip().lower()
-_has_external_broker = bool(os.environ.get("CELERY_BROKER_URL") or os.environ.get("REDIS_HOST"))
+_broker_env = (os.environ.get("CELERY_BROKER_URL") or "").strip()
+_redis_host_env = (os.environ.get("REDIS_HOST") or "").strip()
+_has_external_broker = bool(
+    (_broker_env and "127.0.0.1" not in _broker_env and "localhost" not in _broker_env)
+    or (_redis_host_env and _redis_host_env not in ("127.0.0.1", "localhost"))
+)
 CELERY_TASK_ALWAYS_EAGER = (
     _celery_eager_env in ("true", "1", "yes")
     or "test" in sys.argv
     or (IS_VERCEL and not _has_external_broker and _celery_eager_env not in ("false", "0", "no"))
 )
 CELERY_TASK_EAGER_PROPAGATES = True
+if IS_VERCEL and not _has_external_broker:
+    CELERY_BROKER_URL = "memory://"
+    CELERY_RESULT_BACKEND = None
+    CELERY_TASK_IGNORE_RESULT = True
 
 # Automatic & Scheduled Invoice Processing Configuration (Step 29)
 INVOICE_AUTO_PROCESS_ENABLED = os.environ.get("INVOICE_AUTO_PROCESS_ENABLED", "True").lower() in ("true", "1", "yes")

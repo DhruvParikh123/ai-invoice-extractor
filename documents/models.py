@@ -119,4 +119,22 @@ class InvoiceDocument(models.Model):
                 return self.file.url
             except ValueError:
                 return ""
-        return ""
+
+
+class StoredFile(models.Model):
+    """
+    Database-backed file blob storage for stateless/serverless environments (e.g. Vercel)
+    where local MEDIA_ROOT is ephemeral across serverless function invocations.
+    """
+    name = models.CharField(max_length=500, unique=True)
+    content = models.BinaryField()
+    size = models.BigIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Stored File"
+        verbose_name_plural = "Stored Files"
+
+    def __str__(self):
+        return f"{self.name} ({self.size} bytes)"

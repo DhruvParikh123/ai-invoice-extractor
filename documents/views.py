@@ -33,6 +33,89 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _build_eager_result_response(document):
+    """
+    After safe_dispatch_invoice_task(), inspect the refreshed document state.
+    In CELERY_TASK_ALWAYS_EAGER mode (e.g. Vercel), the task has already executed
+    synchronously; return its COMPLETED or FAILED result directly instead of
+    overwriting status back to PROCESSING/QUEUED.
+    Returns None when the task is genuinely queued asynchronously in a worker.
+    """
+    document.refresh_from_db()
+    if document.status == InvoiceDocument.ProcessingStatus.COMPLETED and document.invoice_id:
+        inv = document.invoice
+        meta = document.ai_raw_data or {}
+        return Response(
+            {
+                "success": True,
+                "queued": False,
+                "pipeline_stage": "COMPLETED",
+                "document": {
+                    "id": document.id,
+                    "file_name": document.file_name,
+                    "file_type": document.file_type,
+                    "file_url": document.file_url,
+                    "status": document.status,
+                    "processed_at": document.processed_at.isoformat() if document.processed_at else None,
+                },
+                "invoice": {
+                    "id": inv.id,
+                    "invoice_number": inv.invoice_number,
+                    "vendor_name": inv.vendor.name if inv.vendor else "Unknown Vendor",
+                    "company_name": inv.company.name if inv.company else "",
+                    "total_amount": str(inv.total_amount),
+                    "currency": inv.currency,
+                    "status": inv.status,
+                    "ai_confidence_score": float(inv.ai_confidence_score or 0),
+                    "ai_anomaly_detected": inv.ai_anomaly_detected,
+                    "items_count": inv.items.count() if hasattr(inv, "items") else 0,
+                },
+                "validation": meta.get("validation", {}),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    if document.status == InvoiceDocument.ProcessingStatus.FAILED:
+        meta = document.ai_raw_data or {}
+        err_msg = sanitize_error_message(
+            document.last_processing_error
+            or meta.get("pipeline_error")
+            or meta.get("error")
+            or "Invoice processing failed."
+        )
+        return Response(
+            {
+                "success": False,
+                "queued": False,
+                "pipeline_stage": "FAILED",
+                "document_id": document.id,
+                "status": document.status,
+                "error": err_msg,
+            },
+            status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
+
+    return None
+
+
+def _should_run_eager_sync() -> bool:
+    """
+    Return True in serverless/eager deployments without a background Celery worker
+    (such as Vercel) so endpoints execute the pipeline inline instead of touching
+    a Redis/Kombu broker.
+    """
+    from django.conf import settings
+    return bool(
+        getattr(settings, "IS_VERCEL", False)
+        and getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False)
+    )
+
+
+def _json_safe_pipeline_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Strip non-JSON-serializable keys like raw Exception instances from pipeline result dicts."""
+    return {k: v for k, v in result.items() if k != "exception"}
+
+
 def safe_dispatch_invoice_task(**kwargs):
     """
     Safely dispatches process_invoice_task with resilience against temporary broker/Redis outages.
@@ -418,6 +501,17 @@ class DocumentProcessPipelineAPIView(APIView):
             file_name = request.data.get("file_name") or sanitized_name
             file_name = sanitize_filename(file_name)
 
+            if is_async and _should_run_eager_sync():
+                result = process_uploaded_invoice_file(
+                    uploaded_file=uploaded_file,
+                    file_name=file_name,
+                    company=company,
+                    user=user,
+                    model_name=model_name,
+                )
+                status_code = status.HTTP_201_CREATED if result.get("success") else status.HTTP_422_UNPROCESSABLE_ENTITY
+                return Response(_json_safe_pipeline_result(result), status=status_code)
+
             if is_async:
                 import os
                 ext = os.path.splitext(file_name)[1].lstrip(".").upper() or "IMAGE"
@@ -440,6 +534,10 @@ class DocumentProcessPipelineAPIView(APIView):
                 if not is_queued and dispatch_err:
                     doc.last_processing_error = f"Queue broker temporarily unavailable: {dispatch_err}"
                     doc.save(update_fields=["last_processing_error"])
+                elif is_queued:
+                    eager_resp = _build_eager_result_response(doc)
+                    if eager_resp is not None:
+                        return eager_resp
 
                 return Response(
                     {
@@ -476,6 +574,17 @@ class DocumentProcessPipelineAPIView(APIView):
                 )
 
             check_document_access(request.user, document)
+
+            if is_async and _should_run_eager_sync():
+                result = process_invoice_document(
+                    document=document,
+                    company=company,
+                    user=user,
+                    model_name=model_name,
+                    force_reprocess_ocr=force_reprocess_ocr,
+                )
+                status_code = status.HTTP_200_OK if result.get("success") else status.HTTP_422_UNPROCESSABLE_ENTITY
+                return Response(_json_safe_pipeline_result(result), status=status_code)
 
             if is_async:
                 # 1. Reject or return early if already completed
@@ -534,6 +643,10 @@ class DocumentProcessPipelineAPIView(APIView):
                     document.last_processing_error = f"Queue broker temporarily unavailable: {dispatch_err}"
                     document.save(update_fields=["last_processing_error"])
                 else:
+                    eager_resp = _build_eager_result_response(document)
+                    if eager_resp is not None:
+                        return eager_resp
+
                     document.status = InvoiceDocument.ProcessingStatus.PROCESSING
                     document.processing_started_at = timezone.now()
                     meta = document.ai_raw_data or {}
@@ -607,6 +720,17 @@ class DocumentProcessDocumentAPIView(APIView):
             or request.headers.get("X-Async-Processing") == "true"
         )
 
+        if is_async and _should_run_eager_sync():
+            result = process_invoice_document(
+                document=document,
+                company=company,
+                user=user,
+                model_name=model_name,
+                force_reprocess_ocr=force_reprocess_ocr,
+            )
+            status_code = status.HTTP_200_OK if result.get("success") else status.HTTP_422_UNPROCESSABLE_ENTITY
+            return Response(_json_safe_pipeline_result(result), status=status_code)
+
         if is_async:
             # Check if already completed
             if document.status == InvoiceDocument.ProcessingStatus.COMPLETED and document.invoice_id and not force_reprocess_ocr:
@@ -664,6 +788,10 @@ class DocumentProcessDocumentAPIView(APIView):
                 document.last_processing_error = f"Queue broker temporarily unavailable: {dispatch_err}"
                 document.save(update_fields=["last_processing_error"])
             else:
+                eager_resp = _build_eager_result_response(document)
+                if eager_resp is not None:
+                    return eager_resp
+
                 document.status = InvoiceDocument.ProcessingStatus.PROCESSING
                 document.processing_started_at = timezone.now()
                 meta = document.ai_raw_data or {}
@@ -854,6 +982,19 @@ class DocumentRetryAPIView(APIView):
 
         user_id = request.user.id if request.user and request.user.is_authenticated else getattr(document.uploaded_by, "id", None)
 
+        if _should_run_eager_sync():
+            company_obj = getattr(request.user, "company", None) if request.user and request.user.is_authenticated else None
+            if not company_obj and document.uploaded_by:
+                company_obj = getattr(document.uploaded_by, "company", None)
+            result = process_invoice_document(
+                document=document,
+                company=company_obj,
+                user=request.user if request.user and request.user.is_authenticated else document.uploaded_by,
+                force_reprocess_ocr=True,
+            )
+            status_code = status.HTTP_200_OK if result.get("success") else status.HTTP_422_UNPROCESSABLE_ENTITY
+            return Response(_json_safe_pipeline_result(result), status=status_code)
+
         task_id, is_queued, dispatch_err = safe_dispatch_invoice_task(
             document_id=document.id,
             company_id=company_id,
@@ -862,6 +1003,10 @@ class DocumentRetryAPIView(APIView):
         )
 
         if is_queued:
+            eager_resp = _build_eager_result_response(document)
+            if eager_resp is not None:
+                return eager_resp
+
             document.status = InvoiceDocument.ProcessingStatus.PROCESSING
             document.processing_started_at = timezone.now()
             document.last_processing_error = ""

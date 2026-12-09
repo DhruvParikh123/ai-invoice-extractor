@@ -12,6 +12,7 @@ Orchestrates the entire end-to-end invoice ingestion and processing pipeline:
 """
 
 import os
+import tempfile
 import time
 import logging
 from pathlib import Path
@@ -93,9 +94,27 @@ class DocumentProcessingService:
         document.status = InvoiceDocument.ProcessingStatus.PROCESSING
         document.save(update_fields=["status"])
 
-        file_path = document.file.path if hasattr(document.file, "path") else None
-        if not file_path or not os.path.exists(file_path):
-            raise ProcessingPipelineError(f"File for document #{document.id} not found on disk: {file_path}")
+        temp_file_path = None
+        try:
+            disk_path = document.file.path
+        except (NotImplementedError, AttributeError, ValueError):
+            disk_path = None
+
+        if disk_path and os.path.exists(disk_path):
+            file_path = disk_path
+        else:
+            suffix = os.path.splitext(document.file_name or document.file.name or "doc")[1] or ".bin"
+            try:
+                with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+                    document.file.open("rb")
+                    tmp.write(document.file.read())
+                    document.file.close()
+                    temp_file_path = tmp.name
+                file_path = temp_file_path
+            except Exception as file_err:
+                raise ProcessingPipelineError(
+                    f"Unable to read file for document #{document.id}: {file_err}"
+                ) from file_err
 
         def _update_stage(stage_name: str, stage_status: str = "IN_PROGRESS", error_msg: Optional[str] = None):
             try:
@@ -291,6 +310,13 @@ class DocumentProcessingService:
                 "retry_delay_seconds": getattr(exc, "retry_delay_seconds", None),
                 "exception": exc,
             }
+
+        finally:
+            if temp_file_path and os.path.exists(temp_file_path):
+                try:
+                    os.remove(temp_file_path)
+                except OSError:
+                    pass
 
 
     def process_file_upload(
