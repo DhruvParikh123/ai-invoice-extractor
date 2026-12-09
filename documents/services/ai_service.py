@@ -495,9 +495,9 @@ class GeminiAIService:
                 from google.genai import types
                 try:
                     from django.conf import settings
-                    timeout_seconds = getattr(settings, "GEMINI_TIMEOUT_SECONDS", 25) if settings.configured else 25
+                    timeout_seconds = getattr(settings, "GEMINI_TIMEOUT_SECONDS", 45) if settings.configured else 45
                 except Exception:
-                    timeout_seconds = int(os.environ.get("GEMINI_TIMEOUT_SECONDS", 25))
+                    timeout_seconds = int(os.environ.get("GEMINI_TIMEOUT_SECONDS", 45))
                 http_options = types.HttpOptions(timeout=int(timeout_seconds * 1000))
                 self._client = genai.Client(api_key=self.api_key, http_options=http_options)
             except Exception as e:
@@ -512,6 +512,46 @@ class GeminiAIService:
     @client.deleter
     def client(self):
         self._client = None
+
+    def _generate_content_fast(self, model: str, api_model: str, contents: Any, config_kwargs: Dict[str, Any]):
+        """
+        Invoke generate_content with thinking_budget=0 when supported to avoid
+        504 DEADLINE_EXCEEDED latency from reasoning tokens, falling back cleanly
+        for models that reject thinking_config.
+        """
+        from google.genai import types
+
+        if hasattr(types, "ThinkingConfig"):
+            try:
+                cfg = types.GenerateContentConfig(
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                    **config_kwargs,
+                )
+                return self.client.models.generate_content(
+                    model=api_model,
+                    contents=contents,
+                    config=cfg,
+                )
+            except Exception as e_think:
+                err_str = str(e_think).lower()
+                if any(k in err_str for k in ("invalid argument", "not supported", "thinking", "400")):
+                    logger.debug(
+                        f"Model '{model}' does not support thinking_budget=0 ({e_think}). Retrying without thinking_config."
+                    )
+                    cfg = types.GenerateContentConfig(**config_kwargs)
+                    return self.client.models.generate_content(
+                        model=api_model,
+                        contents=contents,
+                        config=cfg,
+                    )
+                raise
+
+        cfg = types.GenerateContentConfig(**config_kwargs)
+        return self.client.models.generate_content(
+            model=api_model,
+            contents=contents,
+            config=cfg,
+        )
 
     def extract_from_ocr_text(
         self,
@@ -570,41 +610,7 @@ class GeminiAIService:
                 }
 
                 # Optimize latency: disable thinking reasoning tokens if supported by the model
-                response = None
-                has_thinking = hasattr(types, "ThinkingConfig")
-                if has_thinking:
-                    try:
-                        cfg = types.GenerateContentConfig(
-                            thinking_config=types.ThinkingConfig(thinking_budget=0),
-                            **config_kwargs,
-                        )
-                        response = self.client.models.generate_content(
-                            model=api_model,
-                            contents=prompt,
-                            config=cfg,
-                        )
-                    except Exception as e_think:
-                        # Some models (like flash-lite) reject thinking_config with 400 INVALID_ARGUMENT
-                        err_str = str(e_think).lower()
-                        if any(k in err_str for k in ("invalid argument", "not supported", "thinking", "400")):
-                            logger.debug(
-                                f"Model '{model}' does not support thinking_budget=0 ({e_think}). Retrying without thinking_config."
-                            )
-                            cfg = types.GenerateContentConfig(**config_kwargs)
-                            response = self.client.models.generate_content(
-                                model=api_model,
-                                contents=prompt,
-                                config=cfg,
-                            )
-                        else:
-                            raise
-                else:
-                    cfg = types.GenerateContentConfig(**config_kwargs)
-                    response = self.client.models.generate_content(
-                        model=api_model,
-                        contents=prompt,
-                        config=cfg,
-                    )
+                response = self._generate_content_fast(model, api_model, prompt, config_kwargs)
 
                 call_duration = round(time.time() - t_call_start, 2)
                 response_text = response.text
@@ -755,28 +761,48 @@ class GeminiAIService:
             except Exception:
                 with open(path_str, "rb") as f:
                     file_bytes = f.read()
-        elif ext in (".png",):
-            mime_type = "image/png"
-            with open(path_str, "rb") as f:
-                file_bytes = f.read()
-        elif ext in (".jpg", ".jpeg"):
-            mime_type = "image/jpeg"
-            with open(path_str, "rb") as f:
-                file_bytes = f.read()
-        elif ext == ".webp":
-            mime_type = "image/webp"
-            with open(path_str, "rb") as f:
-                file_bytes = f.read()
+        elif ext in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"):
+            # Downscale oversized scans/photos and compress cleanly to cut Vision OCR latency
+            try:
+                from PIL import Image
+                import io
+
+                with open(path_str, "rb") as f:
+                    raw_bytes = f.read()
+
+                if ext in (".bmp", ".tif", ".tiff") or len(raw_bytes) > 400_000:
+                    with Image.open(io.BytesIO(raw_bytes)) as img:
+                        max_dim = 1600
+                        if max(img.size) > max_dim:
+                            img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+                        buf = io.BytesIO()
+                        img.convert("RGB").save(buf, format="JPEG", quality=85, optimize=True)
+                        file_bytes = buf.getvalue()
+                    mime_type = "image/jpeg"
+                else:
+                    file_bytes = raw_bytes
+                    mime_type = {
+                        ".png": "image/png",
+                        ".jpg": "image/jpeg",
+                        ".jpeg": "image/jpeg",
+                        ".webp": "image/webp",
+                    }[ext]
+            except Exception:
+                with open(path_str, "rb") as f:
+                    file_bytes = f.read()
+                mime_type = "image/jpeg" if ext in (".jpg", ".jpeg") else "image/png"
         else:
-            # Convert TIFF/BMP/etc. to PNG in memory for Gemini Vision compatibility
             from PIL import Image
             import io
 
             with Image.open(path_str) as img:
+                max_dim = 1600
+                if max(img.size) > max_dim:
+                    img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
                 buf = io.BytesIO()
-                img.convert("RGB").save(buf, format="PNG")
+                img.convert("RGB").save(buf, format="JPEG", quality=85, optimize=True)
                 file_bytes = buf.getvalue()
-            mime_type = "image/png"
+            mime_type = "image/jpeg"
 
         prompt = (
             "Perform exact OCR transcription on this document/invoice. "
@@ -784,17 +810,23 @@ class GeminiAIService:
             "accurately with line breaks. Output plain transcribed text only, without markdown fences."
         )
         part = types.Part.from_bytes(data=file_bytes, mime_type=mime_type)
-        models_to_try = [model_name] if model_name else get_runtime_gemini_models()
+        base_models = [model_name] if model_name else list(get_runtime_gemini_models())
+        if not model_name:
+            for fallback_m in ("gemini-2.5-flash", "gemini-2.0-flash"):
+                if fallback_m not in base_models:
+                    base_models.append(fallback_m)
+        models_to_try = base_models
         last_error = None
 
         for model in models_to_try:
             api_model = resolve_api_model_name(model)
             try:
                 logger.info(f"Running Gemini Vision OCR fallback with model '{model}' ({mime_type})...")
-                response = self.client.models.generate_content(
-                    model=api_model,
-                    contents=[part, prompt],
-                    config=types.GenerateContentConfig(temperature=0.0),
+                response = self._generate_content_fast(
+                    model,
+                    api_model,
+                    [part, prompt],
+                    {"temperature": 0.0},
                 )
                 text = (response.text or "").strip()
                 if text:
