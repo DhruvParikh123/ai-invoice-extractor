@@ -869,7 +869,8 @@ select.platform-select:focus,
   background: #a78bfa;
 }
 
-.custom-select-wrapper.open .custom-select-menu {
+.custom-select-wrapper.open .custom-select-menu,
+.custom-select-menu.open {
   opacity: 1;
   visibility: visible;
   transform: translateY(0) scale(1);
@@ -877,13 +878,15 @@ select.platform-select:focus,
 }
 
 /* Open upwards when close to bottom of screen */
-.custom-select-wrapper.open-upward .custom-select-menu {
+.custom-select-wrapper.open-upward .custom-select-menu,
+.custom-select-menu.open-upward {
   top: auto;
   bottom: calc(100% + 6px);
   transform: translateY(8px) scale(0.98);
 }
 
-.custom-select-wrapper.open.open-upward .custom-select-menu {
+.custom-select-wrapper.open.open-upward .custom-select-menu,
+.custom-select-menu.open.open-upward {
   transform: translateY(0) scale(1);
 }
 

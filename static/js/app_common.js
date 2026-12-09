@@ -687,14 +687,50 @@ function getCookie(name) {
       });
     }
 
-    // Position detection (open upwards if close to viewport bottom)
-    function adjustPosition() {
+    // Position detection & floating viewport placement so modals/overflow containers never clip the menu
+    function positionFloatingMenu() {
       const rect = trigger.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        closeMenu();
+        return;
+      }
       const spaceBelow = window.innerHeight - rect.bottom;
-      if (spaceBelow < 280 && rect.top > 280) {
+      const spaceAbove = rect.top;
+      const desiredHeight = Math.min(menu.scrollHeight || 260, 260);
+      const openUpward = spaceBelow < desiredHeight + 14 && spaceAbove > spaceBelow;
+
+      const widthVal = wrapper.closest('.doc-selector-wrap')
+        ? Math.min(360, Math.max(rect.width, 220))
+        : rect.width;
+      const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - widthVal - 8));
+
+      menu.style.position = 'fixed';
+      menu.style.left = `${leftPos}px`;
+      menu.style.right = 'auto';
+      menu.style.width = `${widthVal}px`;
+      menu.style.zIndex = '200000';
+
+      if (openUpward) {
         wrapper.classList.add('open-upward');
+        menu.classList.add('open-upward');
+        menu.style.top = 'auto';
+        menu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+        menu.style.maxHeight = `${Math.min(260, Math.max(120, spaceAbove - 14))}px`;
       } else {
         wrapper.classList.remove('open-upward');
+        menu.classList.remove('open-upward');
+        menu.style.bottom = 'auto';
+        menu.style.top = `${rect.bottom + 6}px`;
+        menu.style.maxHeight = `${Math.min(260, Math.max(120, spaceBelow - 14))}px`;
+      }
+    }
+
+    function handleFloatingReposition(e) {
+      if (e && e.type === 'scroll' && e.target && (e.target === menu || menu.contains(e.target))) {
+        return;
+      }
+      if (wrapper.classList.contains('open')) {
+        positionFloatingMenu();
       }
     }
 
@@ -702,19 +738,30 @@ function getCookie(name) {
       // Close other custom selects and date pickers first
       document.querySelectorAll('.custom-select-wrapper.open, .custom-date-picker-wrapper.open, .date-range-block.open').forEach(w => {
         if (w !== wrapper) {
-          w.classList.remove('open');
-          w.classList.remove('active-focus');
-          w.style.zIndex = '';
-          const trig = w.querySelector('.custom-select-trigger');
-          if (trig) trig.setAttribute('aria-expanded', 'false');
-          elevateDropdownAncestors(w, false);
+          if (typeof w._closeMenu === 'function') {
+            w._closeMenu();
+          } else {
+            w.classList.remove('open');
+            w.classList.remove('active-focus');
+            w.style.zIndex = '';
+            const trig = w.querySelector('.custom-select-trigger');
+            if (trig) trig.setAttribute('aria-expanded', 'false');
+            elevateDropdownAncestors(w, false);
+          }
         }
       });
 
-      adjustPosition();
+      if (menu.parentElement !== document.body) {
+        document.body.appendChild(menu);
+      }
+      positionFloatingMenu();
       wrapper.classList.add('open');
+      menu.classList.add('open');
       wrapper.style.zIndex = '12500';
       trigger.setAttribute('aria-expanded', 'true');
+
+      window.addEventListener('scroll', handleFloatingReposition, true);
+      window.addEventListener('resize', handleFloatingReposition);
 
       elevateDropdownAncestors(wrapper, true);
 
@@ -726,11 +773,27 @@ function getCookie(name) {
     }
 
     function closeMenu() {
-      wrapper.classList.remove('open');
+      wrapper.classList.remove('open', 'open-upward');
+      menu.classList.remove('open', 'open-upward');
       wrapper.style.zIndex = '';
+      menu.style.position = '';
+      menu.style.top = '';
+      menu.style.bottom = '';
+      menu.style.left = '';
+      menu.style.right = '';
+      menu.style.width = '';
+      menu.style.maxHeight = '';
+      menu.style.zIndex = '';
+      if (menu.parentElement !== wrapper) {
+        wrapper.appendChild(menu);
+      }
+      window.removeEventListener('scroll', handleFloatingReposition, true);
+      window.removeEventListener('resize', handleFloatingReposition);
       trigger.setAttribute('aria-expanded', 'false');
       elevateDropdownAncestors(wrapper, false);
     }
+
+    wrapper._closeMenu = closeMenu;
 
     function toggleMenu() {
       if (wrapper.classList.contains('open')) {
@@ -1260,10 +1323,14 @@ function getCookie(name) {
     function openCalendar() {
       document.querySelectorAll('.custom-date-picker-wrapper.open, .custom-select-wrapper.open, .date-range-block.open').forEach(w => {
         if (w !== wrapper) {
-          w.classList.remove('open');
-          w.classList.remove('active-focus');
-          w.style.zIndex = '';
-          elevateDropdownAncestors(w, false);
+          if (typeof w._closeMenu === 'function') {
+            w._closeMenu();
+          } else {
+            w.classList.remove('open');
+            w.classList.remove('active-focus');
+            w.style.zIndex = '';
+            elevateDropdownAncestors(w, false);
+          }
         }
       });
 
@@ -1880,10 +1947,14 @@ function getCookie(name) {
     function openRangeCalendar() {
       document.querySelectorAll('.custom-date-picker-wrapper.open, .custom-select-wrapper.open, .date-range-block.open').forEach(w => {
         if (w !== block) {
-          w.classList.remove('open');
-          w.classList.remove('active-focus');
-          w.style.zIndex = '';
-          elevateDropdownAncestors(w, false);
+          if (typeof w._closeMenu === 'function') {
+            w._closeMenu();
+          } else {
+            w.classList.remove('open');
+            w.classList.remove('active-focus');
+            w.style.zIndex = '';
+            elevateDropdownAncestors(w, false);
+          }
         }
       });
 
@@ -1933,12 +2004,16 @@ function getCookie(name) {
   // Global outside-click listener
   document.addEventListener('click', (e) => {
     let closedAny = false;
-    if (!e.target.closest('.custom-select-wrapper')) {
+    if (!e.target.closest('.custom-select-wrapper') && !e.target.closest('.custom-select-menu')) {
       document.querySelectorAll('.custom-select-wrapper.open').forEach(w => {
-        w.classList.remove('open');
-        w.style.zIndex = '';
-        const trig = w.querySelector('.custom-select-trigger');
-        if (trig) trig.setAttribute('aria-expanded', 'false');
+        if (typeof w._closeMenu === 'function') {
+          w._closeMenu();
+        } else {
+          w.classList.remove('open');
+          w.style.zIndex = '';
+          const trig = w.querySelector('.custom-select-trigger');
+          if (trig) trig.setAttribute('aria-expanded', 'false');
+        }
         closedAny = true;
       });
     }
